@@ -29,7 +29,7 @@ jobs:
         with:
           languages: javascript-typescript
       - name: Build for CodeQL
-        uses: github/codeql-action/autobuild@d2aacf54c2fbc910db8d7ec338fdb54ea48c692d # v3
+        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v3
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@d2aacf54c2fbc910db8d7ec338fdb54ea48c692d # v3
         with:
