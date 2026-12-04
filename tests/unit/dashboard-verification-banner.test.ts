@@ -12,23 +12,6 @@ vi.mock("@/components/dashboard/logout-button", () => ({
 vi.mock("@/components/layout/theme-toggle", () => ({
   ThemeToggle: () => null,
 }));
-vi.mock("@/components/auth/resend-verification-form", async () => {
-  const ReactModule = await import("react");
-  return {
-    ResendVerificationForm: ({
-      label,
-      className,
-    }: {
-      label: string;
-      className?: string;
-    }) =>
-      ReactModule.createElement(
-        "form",
-        { className, "data-resend-form": "true" },
-        ReactModule.createElement("button", null, label),
-      ),
-  };
-});
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import type { WorkspaceStatus } from "@/lib/auth/dal";
@@ -47,7 +30,6 @@ const status = {
 } as WorkspaceStatus;
 
 function renderDashboard(
-  emailVerifiedAt: Date | null,
   children: React.ReactNode = React.createElement(
     "p",
     null,
@@ -59,7 +41,7 @@ function renderDashboard(
     email: "amina@example.com",
     name: "Amina Karimova",
     role: "STUDENT",
-    emailVerifiedAt,
+    emailVerifiedAt: null,
     dateOfBirth: new Date("2000-05-10T00:00:00.000Z"),
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
   } as SessionUser;
@@ -69,33 +51,12 @@ function renderDashboard(
   );
 }
 
-describe("dashboard verification banner", () => {
-  it("shows the banner with a resend form for an unverified user", () => {
-    const html = renderDashboard(null);
-
-    expect(html).toContain("Email verification pending");
-    expect(html).toContain("Open the verification link");
-    expect(html).toContain('data-resend-form="true"');
-    expect(html).toContain("Resend verification email");
-    expect(html).toContain("Dashboard content");
-  });
-
-  it("does not show the banner for a verified user", () => {
-    const html = renderDashboard(new Date());
+describe("dashboard email verification UX", () => {
+  it("keeps the workspace available without a verification banner", () => {
+    const html = renderDashboard();
 
     expect(html).not.toContain("Email verification pending");
-    expect(html).not.toContain('data-resend-form="true"');
+    expect(html).not.toContain("Resend verification email");
     expect(html).toContain("Dashboard content");
-  });
-
-  it("uses responsive layout classes", () => {
-    const html = renderDashboard(
-      null,
-      React.createElement("p", null, "Another dashboard route"),
-    );
-
-    expect(html).toContain("sm:flex-row");
-    expect(html).toContain("sm:w-56");
-    expect(html).toContain("Another dashboard route");
   });
 });

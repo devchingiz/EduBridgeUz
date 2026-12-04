@@ -97,6 +97,7 @@ function scholarshipFields(
     providerUrl: "https://www.example.org/scholarships",
     hostCountryCode: "SE",
     fundingType: "FULLY_FUNDED",
+    fundingCoverage: [],
     degreeLevels: ["MASTER"],
     nationalityScope: "LISTED",
     eligibleNationalities: ["KE", "UZ"],
@@ -294,7 +295,12 @@ describe("reviewer imports", () => {
 
   it("creates a scholarship with eligibility facts", async () => {
     const scholarship = await createScholarship(
-      scholarshipFields(),
+      scholarshipFields({
+        hostCountryCode: "US",
+        degreeLevels: ["BACHELOR"],
+        fields: ["Computer Science"],
+        fundingCoverage: ["TUITION", "MEALS"],
+      }),
       source({
         url: "https://www.example.org/scholarships",
         publisher: "Example Foundation",
@@ -334,6 +340,235 @@ describe("reviewer imports", () => {
       parseScholarshipFilters({ nationality: "BR" }),
     );
     expect(excluded.items).toHaveLength(0);
+
+    const combined = await listScholarships(
+      parseScholarshipFilters({
+        q: "Example Foundation",
+        host_country: ["US"],
+        degree: ["BACHELOR"],
+        field: ["Computer Science"],
+        funding: ["FULLY_FUNDED"],
+        nationality: ["UZ"],
+        status: "open",
+        coverage: ["TUITION"],
+        verified: "true",
+      }),
+    );
+    expect(combined.total).toBe(1);
+    expect(combined.items[0]).toMatchObject({
+      slug: "example-global-scholarship",
+      fundingCoverage: ["TUITION", "MEALS"],
+      applicationStatus: "OPEN",
+      deadlineOn: "01-15",
+    });
+
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ q: "Example Global Scholarship" }),
+        )
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+    expect(
+      (
+        await listScholarships(parseScholarshipFilters({ q: "United States" }))
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ degree: ["BACHELOR"] }),
+        )
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ funding: ["FULLY_FUNDED"] }),
+        )
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ field: ["Computer Science"] }),
+        )
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+
+    const hostUniversity = await createUniversity(
+      universityFields({
+        name: "Example Technical University",
+        slug: "example-technical-university",
+      }),
+      source(),
+      true,
+      reviewer,
+    );
+    if (!hostUniversity.ok) throw new Error(hostUniversity.message);
+    const hostProgram = await createProgram(
+      programFields(hostUniversity.id),
+      source({
+        url: "https://www.example.edu/program",
+        title: "Computer Science program",
+      }),
+      { requirements: [], tuition: [], deadlines: [] },
+      true,
+      reviewer,
+    );
+    if (!hostProgram.ok) throw new Error(hostProgram.message);
+    const scholarshipSource = await db.sourceCitation.findUniqueOrThrow({
+      where: { url: "https://www.example.org/scholarships" },
+      select: { id: true },
+    });
+    await db.programScholarship.create({
+      data: {
+        programId: hostProgram.id,
+        scholarshipId: scholarship.id,
+        verificationStatus: "VERIFIED",
+        sourceId: scholarshipSource.id,
+      },
+    });
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ q: "Example Technical University" }),
+        )
+      ).items.map((item) => item.slug),
+    ).toContain("example-global-scholarship");
+
+    const byProvider = await listScholarships(
+      parseScholarshipFilters({ q: "Foundaton" }),
+    );
+    expect(byProvider.items.map((item) => item.slug)).toContain(
+      "example-global-scholarship",
+    );
+
+    const withoutDeadline = await listScholarships(
+      parseScholarshipFilters({ deadline: "none" }),
+    );
+    expect(withoutDeadline.total).toBe(0);
+
+    await createScholarship(
+      scholarshipFields({
+        slug: "unknown-eligibility-scholarship",
+        nationalityScope: "UNKNOWN",
+        eligibleNationalities: [],
+        fundingType: "STIPEND",
+      }),
+      source({
+        url: "https://www.example.org/unknown-eligibility",
+        publisher: "Example Foundation",
+      }),
+      { requirements: [], tuition: [], deadlines: [] },
+      true,
+      reviewer,
+    );
+    const unknownEligibility = await listScholarships(
+      parseScholarshipFilters({ nationality: ["UZ"] }),
+    );
+    expect(unknownEligibility.total).toBe(1);
+    expect(unknownEligibility.items.map((item) => item.slug)).not.toContain(
+      "unknown-eligibility-scholarship",
+    );
+    const international = await listScholarships(
+      parseScholarshipFilters({ international: "true" }),
+    );
+    expect(international.items.map((item) => item.slug)).not.toContain(
+      "unknown-eligibility-scholarship",
+    );
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ funding: ["FULLY_FUNDED"] }),
+        )
+      ).items.map((item) => item.slug),
+    ).not.toContain("unknown-eligibility-scholarship");
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ funding: ["FULL_TUITION"] }),
+        )
+      ).total,
+    ).toBe(0);
+    expect(
+      (
+        await listScholarships(parseScholarshipFilters({ deadline: "none" }))
+      ).items.map((item) => item.slug),
+    ).toContain("unknown-eligibility-scholarship");
+
+    const moreDueSoon = await createScholarship(
+      scholarshipFields({
+        name: "Soon Closing Scholarship",
+        slug: "soon-closing-scholarship",
+        nationalityScope: "ALL",
+        eligibleNationalities: [],
+        fundingType: "FULLY_FUNDED",
+      }),
+      source({
+        url: "https://www.example.org/soon",
+        publisher: "Example Foundation",
+      }),
+      {
+        requirements: [],
+        tuition: [],
+        deadlines: [
+          {
+            cycle: "Current round",
+            applicantGroup: null,
+            opensOn: null,
+            deadlineOn: "2026-12-10",
+            opensMonthDay: null,
+            deadlineMonthDay: null,
+            note: null,
+          },
+        ],
+      },
+      true,
+      reviewer,
+    );
+    expect(moreDueSoon.ok).toBe(true);
+    const deadlineOrder = await listScholarships(
+      parseScholarshipFilters({ sort: "deadline_asc" }),
+    );
+    expect(deadlineOrder.items[0]?.slug).toBe("soon-closing-scholarship");
+
+    await db.scholarship.createMany({
+      data: Array.from({ length: 13 }, (_, index) => ({
+        slug: `page-test-${index + 1}`,
+        name: `Page Test Scholarship ${index + 1}`,
+        providerName: "Pagination Foundation",
+        providerUrl: "https://pagination.example/scholarships",
+        hostCountryCode: "DE",
+        fundingType: "PARTIAL" as const,
+        degreeLevels: ["MASTER" as const],
+        nationalityScope: "ALL" as const,
+        eligibleNationalities: [],
+        fieldScope: "UNKNOWN" as const,
+        fields: [],
+        summary:
+          "A pagination fixture scholarship with a sufficiently long summary.",
+        verificationStatus: "VERIFIED" as const,
+        primarySourceId: scholarshipSource.id,
+      })),
+    });
+    const secondPage = await listScholarships(
+      parseScholarshipFilters({ page: "2", page_size: "12" }),
+    );
+    expect(secondPage.total).toBe(16);
+    expect(secondPage.pageCount).toBe(2);
+    expect(secondPage.items).toHaveLength(4);
+    expect(
+      secondPage.items.some((item) => item.slug.startsWith("page-test-")),
+    ).toBe(true);
+
+    expect(
+      (
+        await listScholarships(
+          parseScholarshipFilters({ q: "scholarship that does not exist" }),
+        )
+      ).total,
+    ).toBe(0);
   });
 });
 

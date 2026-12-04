@@ -40,15 +40,15 @@ Auth, profile, and consent actions are rate-limited because they are reachable b
 - Failed logins verify a dummy hash when the account does not exist or has no password, keeping response timing closer to the success path.
 - Registration, password reset, and password change also query the Have I Been Pwned k-anonymity range API. Only the first five characters of the SHA-1 digest are sent; the password and full digest never leave the process. Responses are parsed strictly, cached by prefix for 12 hours with a fixed 256-prefix bound, and requested with a 2.5-second timeout. Production fails closed: a network error, non-200 response, or oversized body rejects the password. Outside production the check is opt-in with `HIBP_ENABLED=true`.
 
-### Registration and email verification
+### Registration and optional email confirmation
 
 - Registration validates name, email, password policy, date of birth, terms acceptance, and guardian details for minors with Zod on the server. The simple form collects one name field and uses a visible-password toggle instead of a second password field; the Server Action supplies the confirmation value to the service schema.
-- A verification email is sent immediately. The link contains a random 32-byte token; only its SHA-256 hash is stored.
+- Student registration creates a session and opens the workspace immediately; it does not send an email-verification message or require a verified address. A verification email is sent only to a configured bootstrap administrator, whose elevated access still requires confirmation. The link contains a random 32-byte token; only its SHA-256 hash is stored.
 - Verification tokens expire after **24 hours** and are single-use. Issuing a new token invalidates older unused tokens for the same purpose.
 - The verification link renders a confirmation page. The token is consumed by a **POST Server Action**, not by opening the link, so email scanners and link previews cannot redeem it.
 - The confirmation page sends `Referrer-Policy: no-referrer`, removes the token from the current browser history entry with `history.replaceState`, and loads no third-party scripts or analytics. Tokens are never written to structured logs or included in user-facing errors.
-- Email verification gates workspace access. `getVerificationRequirement()` derives one fixed deadline from `EMAIL_VERIFICATION_ENFORCEMENT_START` plus a 30-day grace window; unverified accounts created after the start, or still unverified after the deadline, are redirected to `/verify-email`. A missing or malformed start value fails closed (verification required), and production readiness rejects an invalid value. Google sign-in accepts only Google identities with a verified email.
-- The dashboard shows a non-blocking verification banner derived directly from `User.emailVerifiedAt` on the server. It reuses the existing resend action and its rate limits, and successful verification invalidates the dashboard layout cache so the banner disappears without adding another verification flag.
+- Email verification does not gate student pages, APIs, or workspace data. Administrative access continues to require a verified email, an administrator role, and the required database-backed permission.
+- Google sign-in accepts only Google identities with a verified email.
 - Google OAuth uses a single-use, hashed server-side state record, an HttpOnly state cookie, PKCE, a ten-minute attempt expiry, and a server-to-server userinfo request. Only the Google subject is stored as the provider identifier; access tokens are not persisted.
 - New Google registrations require terms acceptance and a valid date of birth; the existing minimum-age and guardian-consent rules still apply.
 

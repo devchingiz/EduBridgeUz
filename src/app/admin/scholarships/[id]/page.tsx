@@ -53,6 +53,7 @@ export default async function AdminScholarshipDetailPage({
     providerUrl: detail.providerUrl,
     hostCountryCode: detail.hostCountryCode ?? "",
     fundingType: detail.fundingType,
+    fundingCoverage: detail.fundingCoverage,
     degreeLevels: detail.degreeLevels,
     nationalityScope: detail.nationalityScope,
     eligibleNationalities: detail.eligibleNationalities,

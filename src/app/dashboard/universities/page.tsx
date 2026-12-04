@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Compass, Search } from "lucide-react";
 
 import { createApplicationAction } from "@/app/dashboard/workspace-actions";
-import {
-  CatalogBenchmarkPanel,
-  catalogTuitionSummary,
-} from "@/components/catalog/catalog-benchmark-panel";
+import { CatalogBenchmarkPanel } from "@/components/catalog/catalog-benchmark-panel";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
+import { UniversitySearchInput } from "@/components/catalog/university-search-input";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,31 +86,21 @@ export default async function ExploreUniversitiesPage({
   ]);
   const filters = parseUniversityDiscoveryFilters(params);
   const result = await listUniversityDiscovery(filters, session.user.id);
-  const tuitionBenchmarkText = catalogTuitionSummary(
-    benchmarks,
-    filters.currency,
-  );
-  const tuitionBenchmarkSource =
-    benchmarks.tuition.find((row) => row.currency === filters.currency) ??
-    benchmarks.tuition[0];
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-          Discovery
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold">Explore Universities</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Compare source-verified universities and keep promising options in
-          your application tracker.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="University discovery"
+        title="Explore Universities"
+        description="Compare source-verified universities and keep promising options in your application tracker."
+        icon={Compass}
+      />
 
       <CatalogBenchmarkPanel
         benchmarks={benchmarks}
         variant="compact"
         currency={filters.currency}
+        showTuition={false}
       />
 
       <form
@@ -117,16 +108,16 @@ export default async function ExploreUniversitiesPage({
         method="get"
         className="surface-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <label className="space-y-1.5 text-xs font-medium sm:col-span-2">
-          Search by university name
-          <Input
-            type="search"
-            name="q"
+        <div className="space-y-1.5 text-xs font-medium sm:col-span-2">
+          <label htmlFor="university-name-search">
+            Search by university name
+          </label>
+          <UniversitySearchInput
+            inputId="university-name-search"
             defaultValue={filters.q}
-            maxLength={80}
-            placeholder="Search universities"
+            placeholder="Start typing a university name"
           />
-        </label>
+        </div>
         <label className="space-y-1.5 text-xs font-medium">
           Country
           <Select name="country" defaultValue={filters.country}>
@@ -324,16 +315,12 @@ export default async function ExploreUniversitiesPage({
               </div>
               <dl className="grid gap-2 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">Tuition per year</dt>
+                  <dt className="text-muted-foreground">
+                    Lowest sourced annual program tuition
+                  </dt>
                   <dd className="text-right font-medium">
                     {university.tuitionAmountMinor === null ? (
-                      <span className="block">
-                        Not reported for this university
-                        <span className="text-muted-foreground mt-0.5 block text-[11px] font-normal">
-                          Catalog benchmark: {tuitionBenchmarkText} · derived,
-                          not this university
-                        </span>
-                      </span>
+                      <span>No sourced tuition fee in the catalog</span>
                     ) : (
                       <>
                         <span>
@@ -342,6 +329,16 @@ export default async function ExploreUniversitiesPage({
                             university.tuitionCurrency,
                           )}
                         </span>
+                        {university.tuitionProgramName ? (
+                          <span className="text-muted-foreground block text-xs font-normal">
+                            {university.tuitionProgramName}
+                          </span>
+                        ) : null}
+                        {university.tuitionPeriod ? (
+                          <span className="text-muted-foreground block text-xs font-normal">
+                            {university.tuitionPeriod}
+                          </span>
+                        ) : null}
                         {university.tuitionApplicantGroup ? (
                           <span className="text-muted-foreground block text-xs font-normal">
                             {university.tuitionApplicantGroup}
@@ -371,15 +368,17 @@ export default async function ExploreUniversitiesPage({
                   </dd>
                 </div>
               </dl>
-              {university.tuitionAmountMinor === null &&
-              tuitionBenchmarkSource?.sourceUrl ? (
+              {university.tuitionSource?.url ? (
                 <a
                   className="text-primary text-xs underline underline-offset-2"
-                  href={tuitionBenchmarkSource.sourceUrl}
+                  href={university.tuitionSource.url}
                   target="_blank"
                   rel="noreferrer noopener"
                 >
-                  Tuition benchmark source
+                  {university.tuitionSource.title || "Tuition source"}
+                  {university.tuitionSource.verifiedAt
+                    ? ` · checked ${university.tuitionSource.verifiedAt}`
+                    : ""}
                 </a>
               ) : null}
               {university.nearestDeadline ? (
@@ -428,15 +427,16 @@ export default async function ExploreUniversitiesPage({
           ))}
         </div>
       ) : (
-        <div className="surface-card px-5 py-12 text-center">
-          <h2 className="font-semibold">No universities match these filters</h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Try broadening your search or clearing one or more filters.
-          </p>
-          <Button asChild variant="outline" className="mt-4">
-            <Link href="/dashboard/universities">Clear filters</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={Search}
+          title="No universities match these filters"
+          description="Try broadening your search or clearing one or more filters."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/dashboard/universities">Clear filters</Link>
+            </Button>
+          }
+        />
       )}
 
       {result.pageCount > 1 ? (

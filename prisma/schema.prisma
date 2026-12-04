@@ -74,7 +74,9 @@ model User {
   email           String    @unique
   emailVerifiedAt DateTime?
   passwordHash    String?
-  /** AES-GCM ciphertext of the TOTP seed; never a plaintext secret. */
+  /**
+   * AES-GCM ciphertext of the TOTP seed; never a plaintext secret.
+   */
   mfaSecret       String?
   mfaEnabledAt    DateTime?
   name            String
@@ -85,28 +87,28 @@ model User {
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
-  profile                StudentProfile?
-  sessions               Session[]
-  googleAccount          GoogleAccount?
-  tokens                 AuthToken[]
-  mfaRecoveryCodes       MfaRecoveryCode[]
-  consents               ConsentRecord[]
-  auditEvents            AuditEvent[]            @relation("ActorAuditEvents")
-  adminPermissionGrants  AdminPermissionGrant[]  @relation("AdminPermissionGrants")
-  grantedAdminPermissions AdminPermissionGrant[] @relation("AdminPermissionGrantsBy")
-  citations              SourceCitation[]        @relation("CitationAuthor")
-  catalogReviews         CatalogReview[]         @relation("CatalogReviews")
-  universityFavorites    UniversityFavorite[]
-  scholarshipFavorites   ScholarshipFavorite[]
-  applications           Application[]
-  documents              StudentDocument[]
-  notifications          StudentNotification[]
-  notificationPreference NotificationPreference?
-  advisorConversations   AdvisorConversation[]
-  advisorUsage           AdvisorUsage[]
-  comparison             UniversityComparison?
-  studyNotes             StudyNote[]
-  homepageContentUpdates HomepageContent[]       @relation("HomepageContentUpdatedBy")
+  profile                 StudentProfile?
+  sessions                Session[]
+  googleAccount           GoogleAccount?
+  tokens                  AuthToken[]
+  mfaRecoveryCodes        MfaRecoveryCode[]
+  consents                ConsentRecord[]
+  auditEvents             AuditEvent[]            @relation("ActorAuditEvents")
+  adminPermissionGrants   AdminPermissionGrant[]  @relation("AdminPermissionGrants")
+  grantedAdminPermissions AdminPermissionGrant[]  @relation("AdminPermissionGrantsBy")
+  citations               SourceCitation[]        @relation("CitationAuthor")
+  catalogReviews          CatalogReview[]         @relation("CatalogReviews")
+  universityFavorites     UniversityFavorite[]
+  scholarshipFavorites    ScholarshipFavorite[]
+  applications            Application[]
+  documents               StudentDocument[]
+  notifications           StudentNotification[]
+  notificationPreference  NotificationPreference?
+  advisorConversations    AdvisorConversation[]
+  advisorUsage            AdvisorUsage[]
+  comparison              UniversityComparison?
+  studyNotes              StudyNote[]
+  homepageContentUpdates  HomepageContent[]       @relation("HomepageContentUpdatedBy")
 
   @@index([role])
   @@index([deletedAt])
@@ -229,7 +231,7 @@ model AdminPermissionGrant {
   grantedById String?
   createdAt   DateTime        @default(now())
 
-  user      User @relation("AdminPermissionGrants", fields: [userId], references: [id], onDelete: Cascade)
+  user      User  @relation("AdminPermissionGrants", fields: [userId], references: [id], onDelete: Cascade)
   grantedBy User? @relation("AdminPermissionGrantsBy", fields: [grantedById], references: [id], onDelete: SetNull)
 
   @@unique([userId, permission])
@@ -259,10 +261,13 @@ model HomepageContent {
 
 enum DegreeLevel {
   BACHELOR
+  ASSOCIATE
   MASTER
   PHD
+  POSTDOCTORAL
   DIPLOMA
   CERTIFICATE
+  OTHER
 }
 
 model StudentProfile {
@@ -333,9 +338,12 @@ enum FieldVerificationStatus {
 
 enum FundingType {
   FULLY_FUNDED
+  FULL_TUITION
+  PARTIAL_TUITION
   PARTIAL
   TUITION_WAIVER
   STIPEND
+  RESEARCH_FUNDING
   OTHER
 }
 
@@ -543,6 +551,7 @@ model Scholarship {
   providerUrl           String
   hostCountryCode       String?
   fundingType           FundingType
+  fundingCoverage       String[]           @default([])
   degreeLevels          DegreeLevel[]
   nationalityScope      EligibilityScope   @default(UNKNOWN)
   eligibleNationalities String[]           @default([])
@@ -570,6 +579,10 @@ model Scholarship {
   @@index([fundingType, verificationStatus])
   @@index([featured, verificationStatus])
   @@index([verificationStatus, nextReviewAt])
+  @@index([degreeLevels], type: Gin)
+  @@index([eligibleNationalities], type: Gin)
+  @@index([fields], type: Gin)
+  @@index([fundingCoverage], type: Gin)
 }
 
 model UniversityFavorite {

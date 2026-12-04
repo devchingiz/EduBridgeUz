@@ -98,9 +98,12 @@ export function nextReviewDate(from: Date): Date {
 
 export const FUNDING_TYPES = [
   "FULLY_FUNDED",
+  "FULL_TUITION",
+  "PARTIAL_TUITION",
   "PARTIAL",
   "TUITION_WAIVER",
   "STIPEND",
+  "RESEARCH_FUNDING",
   "OTHER",
 ] as const;
 
@@ -108,10 +111,31 @@ export type FundingTypeValue = (typeof FUNDING_TYPES)[number];
 
 export const FUNDING_LABELS: Record<FundingTypeValue, string> = {
   FULLY_FUNDED: "Fully funded",
+  FULL_TUITION: "Full tuition",
+  PARTIAL_TUITION: "Partial tuition",
   PARTIAL: "Partial funding",
   TUITION_WAIVER: "Tuition waiver",
   STIPEND: "Stipend",
+  RESEARCH_FUNDING: "Research funding",
   OTHER: "Other",
+};
+
+export const FUNDING_COVERAGE = [
+  "TUITION",
+  "ACCOMMODATION",
+  "MEALS",
+  "TRAVEL",
+  "HEALTH_INSURANCE",
+] as const;
+
+export type FundingCoverageValue = (typeof FUNDING_COVERAGE)[number];
+
+export const FUNDING_COVERAGE_LABELS: Record<FundingCoverageValue, string> = {
+  TUITION: "Tuition",
+  ACCOMMODATION: "Accommodation",
+  MEALS: "Meals",
+  TRAVEL: "Travel expenses",
+  HEALTH_INSURANCE: "Health insurance",
 };
 
 export const ELIGIBILITY_SCOPES = ["ALL", "LISTED", "UNKNOWN"] as const;

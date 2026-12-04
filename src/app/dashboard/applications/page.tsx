@@ -1,8 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarDays, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarDays,
+  FileCheck2,
+  Plus,
+  Search,
+} from "lucide-react";
 
 import { setApplicationStatusAction } from "@/app/dashboard/workspace-actions";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -224,45 +233,38 @@ export default async function ApplicationsPage({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-            Student workspace
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-            Applications
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-6">
-            Track each university, your saved deadline, documents, and progress.
-            Deadlines and statuses here are your private tracker entries, not
-            catalog facts.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/dashboard/calendar">
-              <CalendarDays /> Calendar
-            </Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/dashboard/applications/new">
-              <Plus /> Add university
-            </Link>
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Student workspace"
+        title="My Applications"
+        description="Track each university, your saved deadline, documents, and progress. Deadlines and statuses here are your private tracker entries, not catalog facts."
+        icon={FileCheck2}
+        actions={
+          <>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/dashboard/calendar">
+                <CalendarDays /> Calendar
+              </Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href="/dashboard/applications/new">
+                <Plus /> Add university
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {applications.length === 0 ? (
-        <div className="surface-card px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold">Start your application list</h2>
-          <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm leading-6">
-            Add a university from the source-verified catalog, then track its
-            status, deadline, and required documents here.
-          </p>
-          <Button asChild className="mt-4">
-            <Link href="/dashboard/applications/new">Add an application</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={FileCheck2}
+          title="Start your application list"
+          description="Add a university from the source-verified catalog, then track its status, deadline, and required documents here."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/applications/new">Add an application</Link>
+            </Button>
+          }
+        />
       ) : (
         <>
           <section
@@ -440,17 +442,16 @@ export default async function ApplicationsPage({
               ))}
             </div>
           ) : (
-            <div className="surface-card px-6 py-12 text-center">
-              <h2 className="text-base font-semibold">
-                No applications match these filters
-              </h2>
-              <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm">
-                Try a different status, deadline state, or search term.
-              </p>
-              <Button asChild size="sm" variant="outline" className="mt-4">
-                <Link href="/dashboard/applications">Clear filters</Link>
-              </Button>
-            </div>
+            <EmptyState
+              icon={Search}
+              title="No applications match these filters"
+              description="Try a different status, deadline state, or search term."
+              action={
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/dashboard/applications">Clear filters</Link>
+                </Button>
+              }
+            />
           )}
         </>
       )}

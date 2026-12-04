@@ -50,7 +50,6 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/env", () => ({
   getAppUrl: () => "http://localhost:3000",
-  getVerificationEnforcementStart: () => new Date("2026-01-01T00:00:00.000Z"),
   getGoogleOAuthConfig: () => ({
     callbackUrl: "http://localhost:3000/api/auth/google/callback",
     clientId: "test-client-id",
@@ -91,12 +90,7 @@ beforeEach(() => {
   );
   mocks.oauthAttemptCreate.mockResolvedValue({});
   mocks.oauthAttemptDeleteMany.mockResolvedValue({ count: 0 });
-  mocks.redirect.mockImplementation((path: string) => {
-    if (path === "/verify-email") {
-      throw new Error("NEXT_REDIRECT");
-    }
-    return undefined;
-  });
+  mocks.redirect.mockImplementation(() => undefined);
   mocks.setSessionCookie.mockResolvedValue(undefined);
 });
 
@@ -166,7 +160,7 @@ describe("sign-in throttling", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("redirects a newly registered unverified user to email verification", async () => {
+  it("allows a newly registered unverified user to sign in", async () => {
     mocks.authenticate.mockResolvedValue({
       ok: true,
       sessionToken: "session-token",
@@ -175,16 +169,13 @@ describe("sign-in throttling", () => {
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
     });
 
-    await expect(
-      loginAction(initialFormState, credentialsForm()),
-    ).rejects.toThrow("NEXT_REDIRECT");
+    await loginAction(initialFormState, credentialsForm());
 
     expect(mocks.setSessionCookie).toHaveBeenCalledWith("session-token");
-    expect(mocks.redirect).toHaveBeenCalledWith("/verify-email");
-    expect(mocks.redirect).not.toHaveBeenCalledWith("/dashboard");
+    expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("allows a legacy unverified user inside the fixed grace window", async () => {
+  it("allows a legacy unverified user without a verification grace period", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-15T00:00:00.000Z"));
     mocks.authenticate.mockResolvedValue({
@@ -199,10 +190,9 @@ describe("sign-in throttling", () => {
 
     expect(mocks.setSessionCookie).toHaveBeenCalledWith("session-token");
     expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
-    expect(mocks.redirect).not.toHaveBeenCalledWith("/verify-email");
   });
 
-  it("blocks a legacy unverified user after the fixed grace window", async () => {
+  it("continues allowing an unverified user after the old grace period", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-02-01T00:00:00.000Z"));
     mocks.authenticate.mockResolvedValue({
@@ -213,13 +203,10 @@ describe("sign-in throttling", () => {
       createdAt: new Date("2025-12-15T00:00:00.000Z"),
     });
 
-    await expect(
-      loginAction(initialFormState, credentialsForm()),
-    ).rejects.toThrow("NEXT_REDIRECT");
+    await loginAction(initialFormState, credentialsForm());
 
     expect(mocks.setSessionCookie).toHaveBeenCalledWith("session-token");
-    expect(mocks.redirect).toHaveBeenCalledWith("/verify-email");
-    expect(mocks.redirect).not.toHaveBeenCalledWith("/dashboard");
+    expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
   it("never uses the shared unknown-IP sentinel as a counter key", async () => {

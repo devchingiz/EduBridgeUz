@@ -8,7 +8,6 @@ import { db } from "@/lib/db";
 import { loadAdminContext } from "@/lib/admin/context";
 import type { Permission } from "@/lib/admin/permissions";
 import { getSession, type SessionUser } from "@/lib/auth/session";
-import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { isMinor } from "@/lib/auth/age";
 
 /**
@@ -142,7 +141,6 @@ export const getWorkspaceStatus = cache(
  */
 export async function requireWorkspace() {
   const session = await requireUser();
-  requireEmailVerification(session.user);
   const status = await getWorkspaceStatus(session.user);
 
   if (status.guardianConsentRequired) {

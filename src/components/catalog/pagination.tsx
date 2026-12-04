@@ -40,6 +40,33 @@ export function Pagination({
             Previous
           </Button>
         )}
+        {Array.from(
+          {
+            length: Math.min(pageCount, 5),
+          },
+          (_, index) => {
+            const first = Math.max(1, Math.min(page - 2, pageCount - 4));
+            const target = first + index;
+            return target === page ? (
+              <span
+                key={target}
+                aria-current="page"
+                className="border-primary bg-primary/10 text-primary flex size-8 items-center justify-center rounded-md border text-xs font-semibold"
+              >
+                {target}
+              </span>
+            ) : (
+              <Button key={target} asChild variant="outline" size="icon">
+                <Link
+                  href={hrefForPage(target)}
+                  aria-label={`Go to page ${target}`}
+                >
+                  {target}
+                </Link>
+              </Button>
+            );
+          },
+        )}
         {page < pageCount ? (
           <Button asChild variant="outline" size="sm">
             <Link href={hrefForPage(page + 1)} rel="next">

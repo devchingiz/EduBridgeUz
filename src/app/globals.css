@@ -3,69 +3,73 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.9rem;
 
-  --background: #fbfbfd;
-  --foreground: #12131f;
+  --background: #f7f7ff;
+  --foreground: #171638;
   --card: #ffffff;
-  --card-foreground: #12131f;
+  --card-foreground: #171638;
   --popover: #ffffff;
-  --popover-foreground: #12131f;
-  --primary: #4f46e5;
+  --popover-foreground: #171638;
+  --primary: #5636f5;
   --primary-foreground: #ffffff;
-  --secondary: #f2f3f8;
-  --secondary-foreground: #24263a;
-  --muted: #f4f5f9;
-  --muted-foreground: #5f6276;
-  --accent: #eef0ff;
-  --accent-foreground: #3730a3;
-  --destructive: #2644dc;
+  --secondary: #f0eeff;
+  --secondary-foreground: #2f2966;
+  --muted: #f4f3fb;
+  --muted-foreground: #77758f;
+  --accent: #eeebff;
+  --accent-foreground: #4527d9;
+  --destructive: #dc2f4a;
   --destructive-foreground: #ffffff;
-  --border: #e5e6ee;
-  --input: #dcdde8;
-  --ring: #6366f1;
+  --border: #e9e7f5;
+  --input: #ddd9f0;
+  --ring: #7658ff;
 
-  --chart-1: #4f46e5;
-  --chart-2: #0ea5e9;
-  --chart-3: #10b981;
-  --chart-4: #f59e0b;
+  --chart-1: #5636f5;
+  --chart-2: #2f80ed;
+  --chart-3: #16c7a2;
+  --chart-4: #f5a623;
   --chart-5: #ec4899;
 
-  --brand: #4f46e5;
-  --brand-soft: #eef0ff;
-  --brand-strong: #3730a3;
+  --brand: #5636f5;
+  --brand-secondary: #7658ff;
+  --brand-soft: #eeebff;
+  --brand-strong: #3a22b8;
+  --success: #16c7a2;
 }
 
 .dark {
-  --background: #08090e;
-  --foreground: #f5f6fa;
-  --card: #0f111a;
-  --card-foreground: #f5f6fa;
-  --popover: #11131c;
-  --popover-foreground: #f5f6fa;
-  --primary: #818cf8;
-  --primary-foreground: #0a0b12;
-  --secondary: #191c28;
-  --secondary-foreground: #e9eaf2;
-  --muted: #141721;
-  --muted-foreground: #9ba0b5;
-  --accent: #1a1e33;
-  --accent-foreground: #c7c9ff;
+  --background: #090812;
+  --foreground: #f5f3ff;
+  --card: #100d1e;
+  --card-foreground: #f5f3ff;
+  --popover: #141026;
+  --popover-foreground: #f5f3ff;
+  --primary: #a78bfa;
+  --primary-foreground: #0d0920;
+  --secondary: #1a1530;
+  --secondary-foreground: #ece8ff;
+  --muted: #151123;
+  --muted-foreground: #a5a0bf;
+  --accent: #211a40;
+  --accent-foreground: #ded4ff;
   --destructive: #f87171;
-  --destructive-foreground: #160909;
-  --border: #222532;
-  --input: #2a2e3d;
-  --ring: #818cf8;
+  --destructive-foreground: #1b070c;
+  --border: #26203d;
+  --input: #312951;
+  --ring: #a78bfa;
 
-  --chart-1: #818cf8;
-  --chart-2: #38bdf8;
+  --chart-1: #a78bfa;
+  --chart-2: #60a5fa;
   --chart-3: #34d399;
   --chart-4: #fbbf24;
   --chart-5: #f472b6;
 
-  --brand: #818cf8;
-  --brand-soft: #1a1e33;
-  --brand-strong: #c7c9ff;
+  --brand: #a78bfa;
+  --brand-secondary: #c4b5fd;
+  --brand-soft: #211a40;
+  --brand-strong: #e9e1ff;
+  --success: #34d399;
 }
 
 @theme inline {
@@ -94,8 +98,10 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-brand: var(--brand);
+  --color-brand-secondary: var(--brand-secondary);
   --color-brand-soft: var(--brand-soft);
   --color-brand-strong: var(--brand-strong);
+  --color-success: var(--success);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -142,6 +148,54 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes academic-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+@keyframes edu-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 26%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
   }
 }
 
@@ -243,8 +297,129 @@
     border-radius: var(--radius-2xl);
     background-color: var(--card);
     box-shadow:
-      0 1px 2px rgb(15 23 42 / 0.04),
-      0 12px 32px -24px rgb(15 23 42 / 0.18);
+      0 1px 2px rgb(23 22 56 / 0.03),
+      0 18px 44px -34px rgb(86 54 245 / 0.28);
+  }
+
+  .surface-card-hover {
+    transition:
+      border-color 220ms ease,
+      box-shadow 220ms ease,
+      transform 220ms ease;
+  }
+
+  .surface-card-hover:hover {
+    border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
+    box-shadow: 0 24px 55px -38px rgb(86 54 245 / 0.55);
+    transform: translateY(-2px);
+  }
+
+  /* Aurora gradient surface used by the dashboard and page heroes. */
+  .hero-aurora {
+    background:
+      radial-gradient(
+        circle at 12% 8%,
+        color-mix(in oklab, var(--primary) 18%, transparent),
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 88% 4%,
+        color-mix(in oklab, #2f80ed 14%, transparent),
+        transparent 36%
+      ),
+      radial-gradient(
+        circle at 78% 92%,
+        color-mix(in oklab, #16c7a2 9%, transparent),
+        transparent 38%
+      ),
+      linear-gradient(
+        132deg,
+        color-mix(in oklab, var(--accent) 78%, var(--card)),
+        var(--card) 62%
+      );
+  }
+
+  .mesh-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--primary) 7%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--primary) 7%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 34px 34px;
+    mask-image: linear-gradient(130deg, black 0%, transparent 72%);
+  }
+
+  .dot-field {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklab, var(--foreground) 9%, transparent) 1px,
+      transparent 0
+    );
+    background-size: 18px 18px;
+    mask-image: radial-gradient(circle at 72% 28%, black 0%, transparent 68%);
+  }
+
+  .glass-panel {
+    border: 1px solid color-mix(in oklab, var(--card) 55%, transparent);
+    background: color-mix(in oklab, var(--card) 72%, transparent);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.4) inset,
+      0 18px 54px -34px rgb(23 22 56 / 0.34);
+    backdrop-filter: blur(18px);
+  }
+
+  .stat-spark {
+    background-image: linear-gradient(
+      100deg,
+      transparent 0%,
+      color-mix(in oklab, var(--primary) 20%, transparent) 50%,
+      transparent 100%
+    );
+  }
+
+  .sidebar-active {
+    background:
+      linear-gradient(
+        100deg,
+        color-mix(in oklab, var(--primary) 16%, transparent),
+        color-mix(in oklab, var(--primary) 5%, transparent)
+      ),
+      var(--card);
+    box-shadow: 0 8px 24px -18px rgb(86 54 245 / 0.8);
+  }
+
+  .ring-progress {
+    background: conic-gradient(
+      var(--primary) calc(var(--progress, 0) * 1%),
+      var(--muted) 0
+    );
+  }
+
+  .premium-divider {
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in oklab, var(--border) 88%, transparent),
+      transparent
+    );
+  }
+
+  .shimmer {
+    background: linear-gradient(
+      100deg,
+      var(--muted) 20%,
+      color-mix(in oklab, var(--muted) 60%, var(--card)) 40%,
+      var(--muted) 60%
+    );
+    background-size: 220% 100%;
+    animation: shimmer 1.8s ease-in-out infinite;
   }
 
   .hero-grid {
@@ -257,15 +432,216 @@
     mask-image: linear-gradient(to bottom, black 15%, transparent 85%);
   }
 
+  .academic-hero {
+    background:
+      radial-gradient(
+        circle at 4% 0%,
+        color-mix(in oklab, var(--primary) 15%, transparent),
+        transparent 36%
+      ),
+      radial-gradient(
+        circle at 98% 4%,
+        color-mix(in oklab, #0ea5e9 13%, transparent),
+        transparent 30%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--accent) 82%, var(--card)),
+        var(--card) 58%
+      );
+  }
+
+  .academic-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 42px 42px;
+    mask-image: linear-gradient(118deg, black 0%, transparent 78%);
+  }
+
+  .academic-float {
+    animation: academic-float 8s ease-in-out infinite;
+  }
+
+  /* Subtle graph-paper layer for study tracker panels. */
+  .study-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--foreground) 4%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--foreground) 4%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 22px 22px;
+    mask-image: linear-gradient(135deg, black 0%, transparent 72%);
+  }
+
+  /* Ruled notebook lines for list-heavy panels. */
+  .study-ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 21px,
+      color-mix(in oklab, var(--foreground) 4.5%, transparent) 21px 22px
+    );
+    mask-image: linear-gradient(to bottom, black 0%, transparent 92%);
+  }
+
+  /* Dot paper used behind compact stat tiles. */
+  .study-dots {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklab, var(--foreground) 8%, transparent) 1px,
+      transparent 0
+    );
+    background-size: 13px 13px;
+    mask-image: linear-gradient(130deg, black 0%, transparent 68%);
+  }
+
+  /* Blueprint paper with minor and major grid lines. */
+  .study-blueprint {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--foreground) 3.2%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--foreground) 3.2%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--primary) 7%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--primary) 7%, transparent) 1px,
+        transparent 1px
+      );
+    background-size:
+      20px 20px,
+      20px 20px,
+      100px 100px,
+      100px 100px;
+    mask-image: linear-gradient(135deg, black 0%, transparent 86%);
+  }
+
+  /* Ruled notebook paper with a red margin line. */
+  .study-margin {
+    background-image:
+      linear-gradient(
+        to right,
+        transparent 0 31px,
+        color-mix(in oklab, #f43f5e 14%, transparent) 31px 32px,
+        transparent 32px
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0 23px,
+        color-mix(in oklab, var(--foreground) 5%, transparent) 23px 24px
+      );
+    mask-image: linear-gradient(to bottom, black 0%, transparent 96%);
+  }
+
+  /* Page-wide study wallpaper behind the dashboard. */
+  .edu-blueprint {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--foreground) 3%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--foreground) 3%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--primary) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--primary) 5%, transparent) 1px,
+        transparent 1px
+      );
+    background-size:
+      28px 28px,
+      28px 28px,
+      168px 168px,
+      168px 168px;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      black 6%,
+      black 94%,
+      transparent 100%
+    );
+  }
+
+  .edu-formula {
+    font-family: var(--font-mono);
+    font-style: italic;
+    letter-spacing: -0.02em;
+  }
+
+  .edu-orbit {
+    animation: edu-orbit 55s linear infinite;
+    transform-origin: center;
+  }
+
+  .edu-drift {
+    animation: academic-float 10s ease-in-out infinite;
+  }
+
   .text-gradient {
     background-image: linear-gradient(
       100deg,
       var(--brand-strong) 0%,
-      var(--brand) 48%,
-      #0ec1e9 100%
+      var(--brand) 46%,
+      var(--brand-secondary) 78%,
+      #2f80ed 100%
     );
     background-clip: text;
     color: transparent;
+  }
+
+  .dashboard-canvas {
+    background:
+      radial-gradient(
+        circle at 8% 0%,
+        color-mix(in oklab, var(--primary) 8%, transparent),
+        transparent 28rem
+      ),
+      radial-gradient(
+        circle at 100% 18%,
+        color-mix(in oklab, #2f80ed 6%, transparent),
+        transparent 30rem
+      ),
+      var(--background);
+  }
+
+  .animate-rise {
+    animation: rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-rise-delay {
+    animation: rise-in 620ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
   }
 
   .scrollbar-none {

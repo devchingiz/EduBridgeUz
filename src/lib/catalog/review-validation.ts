@@ -4,6 +4,7 @@ import { COUNTRY_CODES } from "@/lib/data/countries";
 import { DEGREE_LEVELS, STUDY_FIELDS } from "@/lib/data/fields";
 import {
   ELIGIBILITY_SCOPES,
+  FUNDING_COVERAGE,
   FUNDING_TYPES,
   REQUIREMENT_KINDS,
 } from "@/lib/catalog/constants";
@@ -132,6 +133,7 @@ export const scholarshipFieldsSchema = z.object({
     country.nullable(),
   ),
   fundingType: z.enum(FUNDING_TYPES),
+  fundingCoverage: z.array(z.enum(FUNDING_COVERAGE)).default([]),
   degreeLevels: z
     .array(z.enum(degreeValues as [string, ...string[]]))
     .min(1, "Choose at least one degree level."),

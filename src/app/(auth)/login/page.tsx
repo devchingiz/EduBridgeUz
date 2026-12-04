@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/dal";
-import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { AuthSecurityNote } from "@/components/auth/auth-security-note";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Alert } from "@/components/ui/alert";
@@ -22,6 +21,7 @@ export default async function LoginPage({
     verified?: string;
     reset?: string;
     loggedOut?: string;
+    registered?: string;
     google?: string;
   }>;
 }) {
@@ -29,7 +29,6 @@ export default async function LoginPage({
   const user = await getCurrentUser();
 
   if (user) {
-    requireEmailVerification(user);
     redirect("/dashboard");
   }
 
@@ -56,6 +55,12 @@ export default async function LoginPage({
         ) : null}
         {params.loggedOut ? (
           <Alert variant="success">You have been signed out.</Alert>
+        ) : null}
+        {params.registered ? (
+          <Alert variant="info">
+            If you already have an account, sign in or reset your password. New
+            accounts can start using EduBridge right away.
+          </Alert>
         ) : null}
         <GoogleAuthMessage code={params.google} />
         <LoginForm />

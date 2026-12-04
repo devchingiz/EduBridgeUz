@@ -11,6 +11,7 @@ import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { Badge } from "@/components/ui/badge";
 import {
   ELIGIBILITY_LABELS,
+  FUNDING_COVERAGE_LABELS,
   FUNDING_LABELS,
   type EligibilityScopeValue,
   type FundingTypeValue,
@@ -273,6 +274,11 @@ export function ScholarshipCard({
             {degreeLabel(degree)}
           </Badge>
         ))}
+        {scholarship.fields.slice(0, 2).map((field) => (
+          <Badge key={field} variant="muted">
+            {field}
+          </Badge>
+        ))}
         <Badge variant="outline">
           {
             ELIGIBILITY_LABELS[
@@ -280,14 +286,38 @@ export function ScholarshipCard({
             ]
           }
         </Badge>
+        {scholarship.fundingCoverage.map((coverage) => (
+          <Badge
+            key={coverage}
+            variant="outline"
+            title="Coverage explicitly recorded from the cited source"
+          >
+            {FUNDING_COVERAGE_LABELS[
+              coverage as keyof typeof FUNDING_COVERAGE_LABELS
+            ] ?? coverage}
+          </Badge>
+        ))}
+        {scholarship.nationalityScope === "LISTED" ? (
+          <span className="text-muted-foreground text-[11px]">
+            {scholarship.eligibleNationalities.map(countryName).join(", ") ||
+              "Eligible nationalities not documented"}
+          </span>
+        ) : null}
+        {scholarship.universityNames.map((name) => (
+          <Badge key={name} variant="muted">
+            {name}
+          </Badge>
+        ))}
       </div>
 
       <div className="border-border mt-auto flex items-center justify-between border-t pt-3">
         <p className="text-muted-foreground inline-flex items-center gap-1 text-[12px]">
           <CalendarClock aria-hidden="true" className="size-3.5" />
-          {scholarship.deadlineCount === 0
-            ? "No dated cycle recorded"
-            : `${scholarship.deadlineCount} deadline${scholarship.deadlineCount === 1 ? "" : "s"}`}
+          {scholarship.deadlineOn
+            ? `Deadline ${scholarship.deadlineOn}`
+            : scholarship.deadlineCount === 0
+              ? "No deadline record"
+              : "Deadline not confirmed"}
         </p>
         <Link
           href={`/scholarships/${scholarship.slug}`}
@@ -297,6 +327,9 @@ export function ScholarshipCard({
           <ArrowUpRight aria-hidden="true" className="size-3.5" />
         </Link>
       </div>
+      <p className="text-muted-foreground text-[11px]">
+        {scholarship.applicationStatus.replaceAll("_", " ")}
+      </p>
     </article>
   );
 }

@@ -14,7 +14,6 @@ import {
   verifyEmailToken,
 } from "@/lib/auth/service";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { destroyCurrentSession, setSessionCookie } from "@/lib/auth/session";
 import { verifyMfaChallenge } from "@/lib/auth/mfa";
 import {
@@ -122,9 +121,7 @@ export async function registerAction(
 
   if (!result.ok) {
     if (result.reason === "email_taken") {
-      // Same public response as a successful registration. Recovery
-      // instructions are emailed; the response reveals no account state.
-      return redirect("/verify-email");
+      return redirect("/login?registered=1");
     }
     return errorState("Choose a stronger password.", {
       password: result.errors.join(" "),
@@ -132,7 +129,7 @@ export async function registerAction(
   }
 
   await setSessionCookie(result.sessionToken);
-  redirect("/verify-email");
+  redirect("/dashboard");
 }
 
 export async function loginAction(
@@ -178,7 +175,6 @@ export async function loginAction(
   }
 
   await setSessionCookie(result.sessionToken);
-  requireEmailVerification(result);
   redirect("/dashboard");
 }
 
@@ -242,7 +238,6 @@ export async function verifyMfaAction(
 
   await clearMfaChallengeCookie();
   await setSessionCookie(login.sessionToken);
-  requireEmailVerification(login);
   redirect("/dashboard");
 }
 
@@ -375,11 +370,12 @@ export async function verifyEmailAction(
     );
   }
 
-  // The dashboard layout reads emailVerifiedAt from the database on every
-  // render; invalidate its cached RSC payload so the banner disappears on the
-  // next dashboard visit.
+  // Refresh workspace access after the email-confirmation state changes.
   revalidatePath("/dashboard", "layout");
-  redirect("/login?verified=1");
+  const user = await getCurrentUser();
+  redirect(
+    user?.id === result.userId ? "/dashboard?verified=1" : "/login?verified=1",
+  );
 }
 
 export async function resendVerificationAction(

@@ -137,23 +137,6 @@ export function getAuthSecret(): string {
 }
 
 /**
- * Fixed timestamp that starts email-verification enforcement. This is read at
- * request time rather than baked into a build, but it must be set once for the
- * rollout and then left unchanged so redeploys do not reset legacy grace.
- */
-export function getVerificationEnforcementStart(): Date | null {
-  const value = read("EMAIL_VERIFICATION_ENFORCEMENT_START");
-  if (!value) return null;
-  const timestamp = Date.parse(value);
-  return Number.isNaN(timestamp) ? null : new Date(timestamp);
-}
-
-/** Missing and malformed values are both invalid; callers must fail closed. */
-export function hasValidVerificationEnforcementStart(): boolean {
-  return getVerificationEnforcementStart() !== null;
-}
-
-/**
  * Comma-separated account emails that a trusted operator wants to promote to
  * Super Admin on their next successful sign-in. This is bootstrap-only: the
  * panel cannot set it, and an empty value disables the path entirely.
@@ -306,10 +289,6 @@ export function productionConfigurationIssues(): string[] {
 
   const authSecret = read("AUTH_SECRET");
   if (!authSecret || authSecret.length < 32) issues.push("AUTH_SECRET");
-
-  if (!hasValidVerificationEnforcementStart()) {
-    issues.push("EMAIL_VERIFICATION_ENFORCEMENT_START");
-  }
 
   if (read("EMAIL_TRANSPORT") !== "smtp" || !read("SMTP_HOST")) {
     issues.push("EMAIL_TRANSPORT/SMTP_HOST");

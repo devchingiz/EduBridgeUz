@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/dal";
-import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { AuthSecurityNote } from "@/components/auth/auth-security-note";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleAuthMessage } from "@/components/auth/google-auth-message";
@@ -24,7 +23,6 @@ export default async function RegisterPage({
   const user = await getCurrentUser();
 
   if (user) {
-    requireEmailVerification(user);
     redirect("/dashboard");
   }
 

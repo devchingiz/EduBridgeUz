@@ -21,12 +21,12 @@
 | `/forgot-password`                            | `GET`  | Public                           | Request form                                                                                                           |
 | `/reset-password?token=…`                     | `GET`  | Public                           | Renders confirmation; the token is consumed on POST                                                                    |
 | `/verify-email?token=…`                       | `GET`  | Public                           | Renders confirmation; the token is consumed on POST                                                                    |
-| `/verify-email?pending=1`                     | `GET`  | Signed in                        | "Check your inbox" state with a resend action                                                                          |
+| `/verify-email`                               | `GET`  | Signed in                        | Administrative confirmation flow; student workspace access does not depend on verification                             |
 | `/guardian-consent/[token]`                   | `GET`  | Public (token is the capability) | Guardian review page; decision is submitted on POST                                                                    |
 | `/guardian-consent/complete`                  | `GET`  | Public                           | Reads `?decision=approved` or `?decision=declined`                                                                     |
-| `/dashboard`                                  | `GET`  | Session + workspace gate         | Overview, verification/consent status, next steps                                                                      |
+| `/dashboard`                                  | `GET`  | Session + workspace gate         | Overview, consent status, next steps                                                                                   |
 | `/dashboard/advisor`                          | `GET`  | Session + workspace gate         | Private AI chat with source-linked answers and per-user history                                                        |
-| `/dashboard/profile`                          | `GET`  | Session + verified + consent     | Study profile form                                                                                                     |
+| `/dashboard/profile`                          | `GET`  | Session + consent                | Study profile form                                                                                                     |
 | `/dashboard/guardian-consent`                 | `GET`  | Session                          | Consent status and resend form                                                                                         |
 | `/dashboard/settings`                         | `GET`  | Session                          | Password change, sessions, account deletion                                                                            |
 | `/dashboard/favorites`                        | `GET`  | Workspace                        | The signed-in student's saved universities and scholarships                                                            |
@@ -104,16 +104,16 @@ type FormState = {
 
 ### Authentication actions (`src/app/(auth)/actions.ts`)
 
-| Action                     | Form fields                                                                                | Result                                                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `registerAction`           | `name`, `email`, `password`, `dateOfBirth`, `guardianName`, `guardianEmail`, `acceptTerms` | Creates the account and session, then redirects to `/dashboard?registered=1`. Duplicate email returns `email_taken` and sends an account-exists email. |
-| `loginAction`              | `email`, `password`                                                                        | Creates a session and redirects to `/dashboard`. Failure returns the generic "Email or password is incorrect."                                         |
-| `logoutAction`             | —                                                                                          | Revokes the current session, clears the cookie, redirects to `/`.                                                                                      |
-| `forgotPasswordAction`     | `email`                                                                                    | Always returns the same success message; sends a reset link when the account exists.                                                                   |
-| `resetPasswordAction`      | `token`, `password`, `confirmPassword`                                                     | Consumes the token, revokes all sessions, redirects to `/login?reset=1`.                                                                               |
-| `verifyEmailAction`        | `token`                                                                                    | Consumes the token and redirects to `/login?verified=1`.                                                                                               |
-| `resendVerificationAction` | —                                                                                          | Sends a new verification link for the signed-in user. Returns success if already verified.                                                             |
-| `guardianDecisionAction`   | `token`, `decision` (`approve` or `decline`)                                               | Records the decision and redirects to `/guardian-consent/complete` with `decision=approved` or `decision=declined`.                                    |
+| Action                     | Form fields                                                                                | Result                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerAction`           | `name`, `email`, `password`, `dateOfBirth`, `guardianName`, `guardianEmail`, `acceptTerms` | Creates the account and session, then redirects to `/dashboard`. Duplicate email returns `email_taken` and sends an account-exists email. |
+| `loginAction`              | `email`, `password`                                                                        | Creates a session and redirects to `/dashboard`. Failure returns the generic "Email or password is incorrect."                            |
+| `logoutAction`             | —                                                                                          | Revokes the current session, clears the cookie, redirects to `/`.                                                                         |
+| `forgotPasswordAction`     | `email`                                                                                    | Always returns the same success message; sends a reset link when the account exists.                                                      |
+| `resetPasswordAction`      | `token`, `password`, `confirmPassword`                                                     | Consumes the token, revokes all sessions, redirects to `/login?reset=1`.                                                                  |
+| `verifyEmailAction`        | `token`                                                                                    | Consumes the token and redirects a matching signed-in user to `/dashboard`; otherwise redirects to `/login?verified=1`.                   |
+| `resendVerificationAction` | —                                                                                          | Sends a new verification link for the signed-in user. Returns success if already verified.                                                |
+| `guardianDecisionAction`   | `token`, `decision` (`approve` or `decline`)                                               | Records the decision and redirects to `/guardian-consent/complete` with `decision=approved` or `decision=declined`.                       |
 
 ### Dashboard actions (`src/app/dashboard/actions.ts`)
 
@@ -229,7 +229,7 @@ Both actions call `assertSameOrigin()` and `requireRole(["ADMIN"])`, re-read the
 
 | Method   | Route                          | Purpose                                                   |
 | -------- | ------------------------------ | --------------------------------------------------------- |
-| `POST`   | `/api/v1/auth/register`        | Create an account; sends verification email               |
+| `POST`   | `/api/v1/auth/register`        | Create an account and start a session immediately         |
 | `POST`   | `/api/v1/auth/verify-email`    | Consume a single-use verification token                   |
 | `POST`   | `/api/v1/auth/login`           | Start a session (generic errors; no app-level rate limit) |
 | `POST`   | `/api/v1/auth/logout`          | Revoke the current session                                |

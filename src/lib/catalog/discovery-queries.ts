@@ -7,12 +7,23 @@ import {
   DISCOVERY_PAGE_SIZE,
   type UniversityDiscoveryFilters,
 } from "@/lib/catalog/discovery-filters";
-import { PUBLIC_VISIBLE_STATUSES } from "@/lib/catalog/constants";
+import {
+  PUBLIC_VISIBLE_STATUSES,
+  type VerificationStatusValue,
+} from "@/lib/catalog/constants";
 import { fieldFactSchema, type FieldFactDto } from "@/lib/catalog/provenance";
 
 const visibleStatuses = [...PUBLIC_VISIBLE_STATUSES];
 const visibleStatusSet = new Set<string>(visibleStatuses);
-const annualPeriods = ["per year", "per annum", "annual", "annually", "yearly"];
+const annualPeriods = [
+  "per year",
+  "per annum",
+  "annual",
+  "annually",
+  "yearly",
+  "per academic year",
+  "academic year",
+];
 
 type Citation = {
   url: string;
@@ -80,12 +91,14 @@ function isAnnual(period: string): boolean {
 
 function annualTuition(
   programs: Array<{
+    name: string;
     tuitionFacts: Array<{
       amountMinor: number;
       currency: string;
       period: string;
       applicantGroup: string | null;
       verificationStatus: string;
+      source: Citation;
     }>;
   }>,
   currency: string,
@@ -98,7 +111,7 @@ function annualTuition(
           isAnnual(fact.period) &&
           visibleStatusSet.has(fact.verificationStatus),
       )
-      .map((fact) => fact),
+      .map((fact) => ({ ...fact, programName: program.name })),
   );
   return facts.sort((a, b) => a.amountMinor - b.amountMinor)[0] ?? null;
 }
@@ -227,6 +240,7 @@ const discoveryListInclude = {
   programs: {
     where: { verificationStatus: { in: visibleStatuses } },
     select: {
+      name: true,
       tuitionFacts: {
         where: { verificationStatus: { in: visibleStatuses } },
         select: {
@@ -235,6 +249,7 @@ const discoveryListInclude = {
           period: true,
           applicantGroup: true,
           verificationStatus: true,
+          source: { select: { url: true, title: true, verifiedAt: true } },
         },
       },
       deadlineFacts: {
@@ -272,8 +287,11 @@ export type UniversityDiscoveryCard = {
   status: string;
   lastVerifiedAt: string | null;
   tuitionAmountMinor: number | null;
+  tuitionPeriod: string | null;
+  tuitionProgramName: string | null;
   tuitionApplicantGroup: string | null;
   tuitionCurrency: string;
+  tuitionSource: ReturnType<typeof citation> | null;
   scholarshipAvailable: boolean;
   nearestDeadline: {
     label: string;
@@ -289,6 +307,37 @@ export type UniversityDiscoveryList = {
   page: number;
   pageCount: number;
 };
+
+export type UniversitySearchSuggestion = {
+  slug: string;
+  name: string;
+  city: string;
+  countryCode: string;
+  verificationStatus: VerificationStatusValue;
+};
+
+export async function suggestUniversityDiscovery(
+  query: string,
+): Promise<UniversitySearchSuggestion[]> {
+  const term = query.trim().slice(0, 80);
+  if (!term) return [];
+
+  return db.university.findMany({
+    where: {
+      verificationStatus: { in: visibleStatuses },
+      name: { startsWith: term, mode: "insensitive" },
+    },
+    select: {
+      slug: true,
+      name: true,
+      city: true,
+      countryCode: true,
+      verificationStatus: true,
+    },
+    orderBy: { name: "asc" },
+    take: 8,
+  });
+}
 
 export async function listUniversityDiscovery(
   filters: UniversityDiscoveryFilters,
@@ -396,8 +445,11 @@ export async function listUniversityDiscovery(
         status: row.verificationStatus,
         lastVerifiedAt: row.lastVerifiedAt?.toISOString().slice(0, 10) ?? null,
         tuitionAmountMinor: tuition?.amountMinor ?? null,
+        tuitionPeriod: tuition?.period ?? null,
+        tuitionProgramName: tuition?.programName ?? null,
         tuitionApplicantGroup: tuition?.applicantGroup ?? null,
         tuitionCurrency: filters.currency,
+        tuitionSource: tuition ? citation(tuition.source) : null,
         scholarshipAvailable: row.programs.some((program) =>
           program.scholarships.some((link) =>
             visibleStatusSet.has(link.verificationStatus),

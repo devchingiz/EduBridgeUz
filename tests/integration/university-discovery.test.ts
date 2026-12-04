@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import {
   getUniversityDiscoveryDetail,
   listUniversityDiscovery,
+  suggestUniversityDiscovery,
 } from "@/lib/catalog/discovery-queries";
 import { parseUniversityDiscoveryFilters } from "@/lib/catalog/discovery-filters";
 import { setCatalogFavorite } from "@/lib/catalog/favorites";
@@ -16,6 +17,7 @@ let studentId = "";
 let otherStudentId = "";
 let universityId = "";
 let programId = "";
+let sourceId = "";
 
 beforeEach(async () => {
   await db.$executeRawUnsafe(
@@ -45,6 +47,7 @@ beforeEach(async () => {
     },
     select: { id: true },
   });
+  sourceId = source.id;
   const scholarshipSource = await db.sourceCitation.create({
     data: {
       url: "https://example.org/scholarship",
@@ -93,7 +96,7 @@ beforeEach(async () => {
         programId,
         amountMinor: 1_200_000,
         currency: "EUR",
-        period: "per year",
+        period: "per academic year",
         applicantGroup: "International applicants",
         verificationStatus: "VERIFIED",
         sourceId: source.id,
@@ -179,7 +182,7 @@ beforeEach(async () => {
             create: {
               amountMinor: 800_000,
               currency: "EUR",
-              period: "per year",
+              period: "per academic year",
               verificationStatus: "VERIFIED",
               sourceId: source.id,
             },
@@ -218,6 +221,11 @@ describe("dashboard university discovery queries", () => {
     expect(filtered.items.map((item) => item.slug)).toEqual([
       "example-university",
     ]);
+    expect(filtered.items[0]).toMatchObject({
+      tuitionAmountMinor: 1_200_000,
+      tuitionProgramName: "Computer Science",
+      tuitionSource: { url: "https://example.edu/program" },
+    });
 
     const noScholarship = await listUniversityDiscovery(
       parseUniversityDiscoveryFilters({ scholarship: "no" }),
@@ -232,12 +240,43 @@ describe("dashboard university discovery queries", () => {
       studentId,
     );
     expect(byTuition.items[0]?.slug).toBe("second-university");
+    expect(byTuition.items[0]).toMatchObject({
+      tuitionAmountMinor: 800_000,
+      tuitionPeriod: "per academic year",
+      tuitionSource: { url: "https://example.edu/program" },
+    });
 
     const byDeadline = await listUniversityDiscovery(
       parseUniversityDiscoveryFilters({ sort: "deadline" }),
       studentId,
     );
     expect(byDeadline.items[0]?.slug).toBe("example-university");
+  });
+
+  it("suggests visible universities whose names begin with the typed letters", async () => {
+    await db.university.create({
+      data: {
+        slug: "example-unverified",
+        name: "Example Unverified University",
+        city: "Berlin",
+        countryCode: "DE",
+        verificationStatus: "UNVERIFIED",
+        primarySourceId: sourceId,
+      },
+    });
+
+    const suggestions = await suggestUniversityDiscovery("  eX  ");
+
+    expect(suggestions.map((item) => item.slug)).toEqual([
+      "example-university",
+    ]);
+    expect(suggestions[0]).toMatchObject({
+      name: "Example University",
+      city: "Berlin",
+      countryCode: "DE",
+      verificationStatus: "VERIFIED",
+    });
+    expect(await suggestUniversityDiscovery("university")).toEqual([]);
   });
 
   it("returns cited details and keeps favorites and tracker state user-scoped", async () => {

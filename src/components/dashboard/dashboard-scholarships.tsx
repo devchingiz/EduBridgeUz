@@ -1,16 +1,21 @@
-import { ArrowRight, CalendarClock, Wallet } from "lucide-react";
+import {
+  ArrowRight,
+  BookMarked,
+  CalendarClock,
+  GraduationCap,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 
 import { VerificationBadge } from "@/components/catalog/verification";
+import {
+  StudyCardBackdrop,
+  StudyCardHeading,
+  StudySectionHeading,
+} from "@/components/dashboard/study-decor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { FUNDING_LABELS, type FundingTypeValue } from "@/lib/catalog/constants";
 import type { ScholarshipListItem } from "@/lib/catalog/queries";
 import { countryName } from "@/lib/data/countries";
@@ -30,55 +35,66 @@ export function DashboardScholarships({
 
   return (
     <section className="space-y-4" aria-labelledby="dashboard-scholarships">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-            Funding
-          </p>
-          <h2
-            id="dashboard-scholarships"
-            className="mt-1 text-lg font-semibold tracking-[-0.02em]"
-          >
-            Scholarship matches
-          </h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {personalized
-              ? "Source-linked leads filtered by your study profile."
-              : "Source-linked funding leads from the verified catalog."}
-          </p>
-        </div>
-        <Button asChild size="sm" variant="outline">
-          <Link href={searchHref}>
-            View all scholarships <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
-      </div>
+      <StudySectionHeading
+        id="dashboard-scholarships"
+        index="03"
+        eyebrow="Funding atlas"
+        title="Scholarship matches"
+        description={
+          personalized
+            ? "Source-linked leads filtered by your study profile."
+            : "Source-linked funding leads from the verified catalog."
+        }
+        icon={BookMarked}
+        action={
+          <Button asChild size="sm" variant="outline">
+            <Link href={searchHref}>
+              View all scholarships <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        }
+      />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Wallet aria-hidden="true" className="size-4" />
-            {personalized ? "Matched to your profile" : "Explore funding"}
-          </CardTitle>
-          <CardDescription>
-            {total > 0
-              ? personalized
-                ? `${total} source-checked scholarship${total === 1 ? "" : "s"} ${total === 1 ? "matches" : "match"} your study profile. Open official rules before applying.`
-                : `${total} source-checked scholarship${total === 1 ? "" : "s"} in the catalog. Open official rules before applying.`
-              : filteredEmpty
-                ? "No scholarships match these profile filters yet. Browse the full catalog or adjust your study profile."
-                : "No scholarships are published yet. Check back after the next catalog review."}
-          </CardDescription>
+      <Card className="relative overflow-hidden">
+        <StudyCardBackdrop icon={GraduationCap} pattern="grid" formula="∞" />
+        <CardHeader className="relative pb-3">
+          <StudyCardHeading
+            icon={Wallet}
+            kicker="Scholarship dossier"
+            title={personalized ? "Matched to your profile" : "Explore funding"}
+            description={
+              total > 0
+                ? personalized
+                  ? `${total} source-checked scholarship${total === 1 ? "" : "s"} ${total === 1 ? "matches" : "match"} your study profile. Open official rules before applying.`
+                  : `${total} source-checked scholarship${total === 1 ? "" : "s"} in the catalog. Open official rules before applying.`
+                : filteredEmpty
+                  ? "No scholarships match these profile filters yet. Browse the full catalog or adjust your study profile."
+                  : "No scholarships are published yet. Check back after the next catalog review."
+            }
+          />
         </CardHeader>
-        <CardContent>
+        <CardContent className="relative">
           {items.length ? (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((scholarship) => (
                 <li key={scholarship.id}>
                   <Link
                     href={`/dashboard/scholarships/${scholarship.slug}`}
-                    className="surface-card hover:border-primary/30 group flex h-full flex-col gap-3 p-4 transition-colors"
+                    className="surface-card hover:border-primary/30 group relative isolate flex h-full flex-col gap-3 overflow-hidden p-4 transition-colors"
                   >
+                    <div
+                      aria-hidden="true"
+                      className="study-grid absolute inset-0 -z-10 opacity-55"
+                    />
+                    <BookMarked
+                      aria-hidden="true"
+                      strokeWidth={1.05}
+                      className="text-primary/[0.05] pointer-events-none absolute -right-3 -bottom-4 -z-10 size-20"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="bg-primary/15 absolute inset-y-3 left-0 -z-10 w-0.5 rounded-full"
+                    />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-[13px] leading-5 font-semibold">

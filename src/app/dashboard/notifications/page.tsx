@@ -6,6 +6,7 @@ import {
   markNotificationReadAction,
   saveNotificationPreferencesAction,
 } from "@/app/dashboard/workspace-actions";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { requireWorkspace } from "@/lib/auth/dal";
@@ -40,18 +41,12 @@ export default async function NotificationsPage({
   ]);
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-          Student workspace
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-          Notifications
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          In-app reminders are based on your applications, documents, and recent
-          catalog updates.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Workspace preferences"
+        title="Notifications"
+        description="Choose which in-app reminders you want and review updates based on your applications, documents, and catalog activity."
+        icon={Bell}
+      />
 
       <section className="surface-card p-5 sm:p-6">
         <h2 className="text-base font-semibold">Notification preferences</h2>

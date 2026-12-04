@@ -9,6 +9,7 @@ export const siteConfig = {
     { label: "Scholarships", href: "/#scholarships" },
     { label: "How it works", href: "/#how-it-works" },
     { label: "AI Advisor", href: "/#advisor" },
+    { label: "Contact", href: "/contact" },
   ],
   footer: {
     product: [
@@ -26,6 +27,7 @@ export const siteConfig = {
       { label: "Data verification", href: "/data-sources" },
       { label: "Platform status", href: "/#verification" },
       { label: "FAQ", href: "/#faq" },
+      { label: "Contact us", href: "/contact" },
     ],
     trust: [
       { label: "Privacy notice", href: "/privacy" },

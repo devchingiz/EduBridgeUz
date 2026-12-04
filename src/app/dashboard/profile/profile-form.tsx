@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  GraduationCap,
+  LockKeyhole,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { updateProfileAction } from "@/app/dashboard/actions";
@@ -11,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { initialFormState } from "@/lib/actions/state";
-import { COUNTRY_OPTIONS } from "@/lib/data/countries";
 import {
   BUDGET_CURRENCIES,
   DEGREE_LEVELS,
@@ -34,14 +41,53 @@ export type ProfileDefaults = {
   guardianEmail: string;
 };
 
+export type CountryOption = { value: string; label: string };
+
 const MAX_FIELDS = 6;
+
+function FormSection({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: typeof UserRound;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="surface-card relative overflow-hidden p-5 sm:p-6">
+      <div
+        aria-hidden="true"
+        className="bg-primary/[0.035] pointer-events-none absolute -top-16 -right-12 size-40 rounded-full blur-2xl"
+      />
+      <div className="relative space-y-4">
+        <div className="flex items-start gap-3">
+          <span className="border-primary/10 bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-xl border">
+            <Icon aria-hidden="true" className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            <p className="text-muted-foreground mt-1 text-[12.5px] leading-5">
+              {description}
+            </p>
+          </div>
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export function ProfileForm({
   defaults,
   isMinor,
+  countryOptions,
 }: {
   defaults: ProfileDefaults;
   isMinor: boolean;
+  countryOptions: CountryOption[];
 }) {
   const [state, formAction] = useActionState(
     updateProfileAction,
@@ -67,15 +113,11 @@ export function ProfileForm({
     <form action={formAction} className="space-y-6" noValidate>
       <FormMessage state={state} />
 
-      <section className="surface-card space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 className="text-sm font-semibold">About you</h2>
-          <p className="text-muted-foreground mt-1 text-[12.5px] leading-5">
-            This stays private to your workspace. It helps us show relevant
-            universities and scholarships.
-          </p>
-        </div>
-
+      <FormSection
+        icon={UserRound}
+        title="About you"
+        description="This stays private to your workspace. It helps us show relevant universities and scholarships."
+      >
         <FormField id="name" label="Full name" error={errors.name}>
           <Input
             id="name"
@@ -104,7 +146,7 @@ export function ProfileForm({
               }
             >
               <option value="">Select nationality</option>
-              {COUNTRY_OPTIONS.map((option) => (
+              {countryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -127,7 +169,7 @@ export function ProfileForm({
               }
             >
               <option value="">Select country</option>
-              {COUNTRY_OPTIONS.map((option) => (
+              {countryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -135,16 +177,13 @@ export function ProfileForm({
             </Select>
           </FormField>
         </div>
-      </section>
+      </FormSection>
 
-      <section className="surface-card space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 className="text-sm font-semibold">Study plans</h2>
-          <p className="text-muted-foreground mt-1 text-[12.5px] leading-5">
-            Tell us what you want to study so matches are relevant from day one.
-          </p>
-        </div>
-
+      <FormSection
+        icon={GraduationCap}
+        title="Study plans"
+        description="Tell us what you want to study so matches are relevant from day one."
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id="currentDegree"
@@ -195,20 +234,37 @@ export function ProfileForm({
         </div>
 
         <fieldset>
-          <legend className="text-foreground text-[13px] leading-none font-medium">
-            Fields of study
-          </legend>
-          <p
-            id="fieldsOfStudy-hint"
-            className="text-muted-foreground mt-1.5 text-[12px] leading-5"
-          >
-            Choose up to {MAX_FIELDS}. Select the subjects you are most
-            interested in.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <legend className="text-foreground text-[13px] leading-none font-medium">
+                Fields of study
+              </legend>
+              <p
+                id="fieldsOfStudy-hint"
+                className="text-muted-foreground mt-1.5 text-[12px] leading-5"
+              >
+                Choose up to {MAX_FIELDS}. Select the subjects you are most
+                interested in.
+              </p>
+            </div>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium tabular-nums ${
+                tooManyFields
+                  ? "border-red-600/20 bg-red-50 text-red-700 dark:bg-red-400/10 dark:text-red-300"
+                  : "border-primary/15 bg-accent text-accent-foreground"
+              }`}
+            >
+              {selectedFields.length}/{MAX_FIELDS} selected
+            </span>
+          </div>
+
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {STUDY_FIELDS.map((field) => {
               return (
-                <div key={field} className="flex items-start gap-2.5">
+                <div
+                  key={field}
+                  className="group border-border/70 bg-muted/20 hover:border-primary/25 has-[:checked]:border-primary/35 has-[:checked]:bg-accent/50 flex items-start gap-2.5 rounded-xl border p-2.5 transition-colors"
+                >
                   <Checkbox
                     id={`field-${field}`}
                     name="fieldsOfStudy"
@@ -222,7 +278,7 @@ export function ProfileForm({
                   />
                   <Label
                     htmlFor={`field-${field}`}
-                    className="text-muted-foreground text-[12.5px] leading-5 font-normal"
+                    className="text-muted-foreground group-has-[:checked]:text-foreground text-[12.5px] leading-5 font-normal transition-colors"
                   >
                     {field}
                   </Label>
@@ -285,17 +341,13 @@ export function ProfileForm({
             />
           </FormField>
         </div>
-      </section>
+      </FormSection>
 
-      <section className="surface-card space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 className="text-sm font-semibold">Annual budget</h2>
-          <p className="text-muted-foreground mt-1 text-[12.5px] leading-5">
-            Optional. A rough figure helps filter scholarships and tuition
-            ranges. You can change it at any time.
-          </p>
-        </div>
-
+      <FormSection
+        icon={Wallet}
+        title="Annual budget"
+        description="Optional. A rough figure helps filter scholarships and tuition ranges. You can change it at any time."
+      >
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <FormField
             id="budgetAmount"
@@ -340,19 +392,14 @@ export function ProfileForm({
             </Select>
           </FormField>
         </div>
-      </section>
+      </FormSection>
 
       {isMinor ? (
-        <section className="surface-card space-y-4 p-5 sm:p-6">
-          <div>
-            <h2 className="text-sm font-semibold">Parent or guardian</h2>
-            <p className="text-muted-foreground mt-1 text-[12.5px] leading-5">
-              Because you are under 18, a guardian must approve your workspace.
-              Change these details only if the previous request was not
-              received.
-            </p>
-          </div>
-
+        <FormSection
+          icon={ShieldCheck}
+          title="Parent or guardian"
+          description="Because you are under 18, a guardian must approve your workspace. Change these details only if the previous request was not received."
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="guardianName"
@@ -390,14 +437,26 @@ export function ProfileForm({
               />
             </FormField>
           </div>
-        </section>
+        </FormSection>
       ) : null}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground text-[12px] leading-5">
-          Your profile is never shown publicly.
-        </p>
+      <div className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-xl">
+            <LockKeyhole aria-hidden="true" className="size-3.5" />
+          </span>
+          <div>
+            <p className="text-[12.5px] font-medium">
+              Your profile is never shown publicly.
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-5">
+              Only you and the matching tools inside EduBridge can use these
+              details.
+            </p>
+          </div>
+        </div>
         <SubmitButton pendingLabel="Saving profile…" className="sm:w-auto">
+          <Sparkles aria-hidden="true" />
           Save profile
         </SubmitButton>
       </div>

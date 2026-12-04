@@ -12,11 +12,13 @@ import {
 } from "@/lib/catalog/filters";
 import {
   CATALOG_ENTITY_TYPES,
+  FUNDING_COVERAGE,
   PUBLIC_VISIBLE_STATUSES,
   REVIEW_INTERVAL_DAYS,
   nextReviewDate,
   type CatalogEntityTypeValue,
   type VerificationStatusValue,
+  type FundingCoverageValue,
 } from "@/lib/catalog/constants";
 import {
   fieldFactSchema,
@@ -35,6 +37,8 @@ import {
   type UniversityProfileDto,
 } from "@/lib/catalog/provenance";
 import { logWarn } from "@/lib/observability/logger";
+import { COUNTRY_OPTIONS } from "@/lib/data/countries";
+import { DEGREE_LEVELS, SCHOLARSHIP_FIELD_OPTIONS } from "@/lib/data/fields";
 
 /**
  * Public catalog reads.
@@ -64,6 +68,104 @@ const factSourceSelect = {
 
 function isoDate(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
+}
+
+function validFundingCoverage(value: string[]): FundingCoverageValue[] {
+  return value.filter((item): item is FundingCoverageValue =>
+    (FUNDING_COVERAGE as readonly string[]).includes(item),
+  );
+}
+
+function editDistanceAtMost(
+  left: string,
+  right: string,
+  limit: number,
+): number {
+  if (Math.abs(left.length - right.length) > limit) return limit + 1;
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= left.length; row += 1) {
+    const current = [row];
+    let minimum = row;
+    for (let column = 1; column <= right.length; column += 1) {
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
+      current[column] = Math.min(
+        previous[column]! + 1,
+        current[column - 1]! + 1,
+        previous[column - 1]! + cost,
+      );
+      minimum = Math.min(minimum, current[column]!);
+    }
+    if (minimum > limit) return limit + 1;
+    previous = current;
+  }
+  return previous[right.length] ?? limit + 1;
+}
+
+function normalizedWords(value: string): string[] {
+  return value
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 1);
+}
+
+function deadlineApplicationStatus(
+  facts: Array<{
+    opensOn: Date | null;
+    deadlineOn: Date | null;
+    opensMonthDay: string | null;
+    deadlineMonthDay: string | null;
+  }>,
+  today: Date,
+): "OPEN" | "UPCOMING" | "CLOSED" | "NOT_CONFIRMED" {
+  const todayTime = today.getTime();
+  const dated = facts
+    .map((fact) => {
+      if (fact.deadlineOn) {
+        return {
+          opens: fact.opensOn?.getTime() ?? Number.NEGATIVE_INFINITY,
+          deadline: fact.deadlineOn.getTime(),
+        };
+      }
+      if (!fact.deadlineMonthDay) return null;
+      const [deadlineMonth, deadlineDay] = fact.deadlineMonthDay
+        .split("-")
+        .map(Number);
+      const [opensMonth, opensDay] = fact.opensMonthDay
+        ? fact.opensMonthDay.split("-").map(Number)
+        : [];
+      const opens = fact.opensMonthDay
+        ? Date.UTC(today.getUTCFullYear(), opensMonth - 1, opensDay)
+        : Number.NEGATIVE_INFINITY;
+      const deadline = Date.UTC(
+        today.getUTCFullYear(),
+        deadlineMonth - 1,
+        deadlineDay,
+      );
+      return {
+        opens,
+        deadline:
+          deadline < opens
+            ? Date.UTC(
+                today.getUTCFullYear() + 1,
+                deadlineMonth - 1,
+                deadlineDay,
+              )
+            : deadline,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  if (!dated.length) return "NOT_CONFIRMED";
+  if (
+    dated.some(
+      ({ opens, deadline }) => opens <= todayTime && deadline >= todayTime,
+    )
+  ) {
+    return "OPEN";
+  }
+  if (dated.some(({ opens }) => opens > todayTime)) return "UPCOMING";
+  return "CLOSED";
 }
 
 function toCitation(row: CitationRow): CitationDto {
@@ -140,6 +242,15 @@ function toFieldFact(row: {
 const visible = {
   verificationStatus: { in: [...PUBLIC_VISIBLE_STATUSES] },
 } satisfies Prisma.UniversityWhereInput;
+const visibleStatusSet = new Set<string>(PUBLIC_VISIBLE_STATUSES);
+const scholarshipFieldAliases: Record<string, string[]> = {
+  Business: ["Business", "Business & Management"],
+  Economics: ["Economics", "Economics & Finance"],
+  Medicine: ["Medicine", "Health & Medicine"],
+  Mathematics: ["Mathematics", "Mathematics & Statistics"],
+  "Arts and Humanities": ["Arts and Humanities", "Arts & Humanities"],
+  Cybersecurity: ["Cybersecurity", "Cyber Security", "Information Security"],
+};
 
 export type UniversityListItem = {
   id: string;
@@ -509,6 +620,18 @@ export async function getProgramDetail(
 
 const scholarshipDetailInclude = {
   primarySource: { select: citationSelect },
+  programs: {
+    select: {
+      program: {
+        select: {
+          verificationStatus: true,
+          university: {
+            select: { name: true, slug: true, verificationStatus: true },
+          },
+        },
+      },
+    },
+  },
   requirements: {
     include: factSourceSelect,
     orderBy: { createdAt: "asc" },
@@ -531,6 +654,7 @@ export type ScholarshipListItem = {
   providerUrl: string;
   hostCountryCode: string | null;
   fundingType: string;
+  fundingCoverage: string[];
   degreeLevels: string[];
   nationalityScope: string;
   eligibleNationalities: string[];
@@ -542,6 +666,10 @@ export type ScholarshipListItem = {
   lastVerifiedAt: string | null;
   nextReviewAt: string | null;
   deadlineCount: number;
+  deadlineOn: string | null;
+  deadlineCycle: string | null;
+  applicationStatus: "OPEN" | "UPCOMING" | "CLOSED" | "NOT_CONFIRMED";
+  universityNames: string[];
   isFavorite: boolean;
 };
 
@@ -556,61 +684,463 @@ export async function listScholarships(
   filters: ScholarshipFilters,
   userId?: string,
 ): Promise<ScholarshipListResult> {
-  const where: Prisma.ScholarshipWhereInput = {
-    verificationStatus: { in: [...PUBLIC_VISIBLE_STATUSES] },
-    ...(filters.hostCountry !== ALL_FILTER
-      ? { hostCountryCode: filters.hostCountry }
-      : {}),
-    ...(filters.funding !== ALL_FILTER
-      ? { fundingType: filters.funding as never }
-      : {}),
-    ...(filters.degree !== ALL_FILTER
-      ? { degreeLevels: { has: filters.degree as never } }
-      : {}),
-    ...(filters.field !== ALL_FILTER ? { fields: { has: filters.field } } : {}),
-    ...(filters.nationality !== ALL_FILTER
-      ? {
-          OR: [
-            { nationalityScope: "ALL" },
-            { eligibleNationalities: { has: filters.nationality } },
-          ],
-        }
-      : {}),
-    ...(filters.q
-      ? {
-          AND: [
-            {
-              OR: [
-                { name: { contains: filters.q, mode: "insensitive" } },
-                { providerName: { contains: filters.q, mode: "insensitive" } },
-                { summary: { contains: filters.q, mode: "insensitive" } },
-              ],
-            },
-          ],
-        }
-      : {}),
-  };
+  const and: Prisma.ScholarshipWhereInput[] = [
+    {
+      verificationStatus: { in: [...PUBLIC_VISIBLE_STATUSES] },
+    },
+  ];
+  if (filters.hostCountries.length) {
+    and.push({ hostCountryCode: { in: filters.hostCountries } });
+  }
+  if (filters.degrees.length) {
+    and.push({ degreeLevels: { hasSome: filters.degrees as never[] } });
+  }
+  if (filters.fields.length) {
+    and.push({
+      fields: {
+        hasSome: filters.fields.flatMap(
+          (field) => scholarshipFieldAliases[field] ?? [field],
+        ),
+      },
+    });
+  }
+  if (filters.nationalities.length) {
+    and.push({
+      OR: [
+        { nationalityScope: "ALL" },
+        { eligibleNationalities: { hasSome: filters.nationalities } },
+      ],
+    });
+  }
+  if (filters.verifiedOnly) {
+    and.push({
+      verificationStatus: "VERIFIED",
+      primarySource: { is: { verifiedAt: { not: null } } },
+    });
+  }
+  if (filters.funding.length) {
+    const fundingOr: Prisma.ScholarshipWhereInput[] = [];
+    for (const funding of filters.funding) {
+      if (funding === "FULLY_FUNDED") {
+        fundingOr.push({ fundingType: "FULLY_FUNDED" });
+      } else if (funding === "FULL_TUITION") {
+        fundingOr.push({
+          OR: [{ fundingType: "FULL_TUITION" }],
+        });
+      } else if (funding === "PARTIAL_TUITION") {
+        fundingOr.push({
+          OR: [{ fundingType: "PARTIAL_TUITION" }, { fundingType: "PARTIAL" }],
+        });
+      } else {
+        fundingOr.push({ fundingType: funding as never });
+      }
+    }
+    and.push({ OR: fundingOr });
+  }
+  if (filters.coverage.length) {
+    and.push({ fundingCoverage: { hasSome: filters.coverage } });
+  }
 
-  const [total, rows] = await Promise.all([
-    db.scholarship.count({ where }),
-    db.scholarship.findMany({
+  const now = new Date();
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const todayMonthDay = today.toISOString().slice(5, 10);
+  const verifiedDeadline: Prisma.DeadlineFactWhereInput = {
+    verificationStatus: "VERIFIED",
+    source: { is: { verifiedAt: { not: null } } },
+  };
+  const deadlineFilter = filters.deadline;
+  if (deadlineFilter === "none") {
+    and.push({
+      deadlineFacts: {
+        none: {
+          ...verifiedDeadline,
+          OR: [
+            { deadlineOn: { not: null } },
+            { deadlineMonthDay: { not: null } },
+          ],
+        },
+      },
+    });
+  } else if (deadlineFilter.startsWith("within_")) {
+    const days = Number(deadlineFilter.slice("within_".length));
+    const end = new Date(today);
+    end.setUTCDate(end.getUTCDate() + days);
+    const endMonthDay = end.toISOString().slice(5, 10);
+    const recurringRanges: Prisma.DeadlineFactWhereInput[] =
+      end.getUTCFullYear() === today.getUTCFullYear()
+        ? [{ deadlineMonthDay: { gte: todayMonthDay, lte: endMonthDay } }]
+        : [
+            { deadlineMonthDay: { gte: todayMonthDay, lte: "12-31" } },
+            { deadlineMonthDay: { gte: "01-01", lte: endMonthDay } },
+          ];
+    and.push({
+      deadlineFacts: {
+        some: {
+          ...verifiedDeadline,
+          OR: [{ deadlineOn: { gte: today, lte: end } }, ...recurringRanges],
+        },
+      },
+    });
+  }
+
+  const baseWhere: Prisma.ScholarshipWhereInput = { AND: and };
+  let where = baseWhere;
+  if (filters.q) {
+    const q = filters.q.trim();
+    const words = q.split(/\s+/).filter(Boolean);
+    const countryMatches: string[] = COUNTRY_OPTIONS.filter((country) =>
+      words.every((word) =>
+        country.label.toLocaleLowerCase().includes(word.toLocaleLowerCase()),
+      ),
+    ).map((country) => country.value);
+    if (/^[a-z]{2}$/i.test(q)) countryMatches.push(q.toUpperCase());
+    const matchingFields = SCHOLARSHIP_FIELD_OPTIONS.filter((field) =>
+      field.toLocaleLowerCase().includes(q.toLocaleLowerCase()),
+    );
+    const matchingDegrees = DEGREE_LEVELS.filter((degree) =>
+      degree.label.toLocaleLowerCase().includes(q.toLocaleLowerCase()),
+    ).map((degree) => degree.value);
+    const textConditions = words.map((word) => ({
+      OR: [
+        { name: { contains: word, mode: "insensitive" as const } },
+        { providerName: { contains: word, mode: "insensitive" as const } },
+        { summary: { contains: word, mode: "insensitive" as const } },
+        {
+          requirements: {
+            some: { summary: { contains: word, mode: "insensitive" as const } },
+          },
+        },
+        {
+          programs: {
+            some: {
+              program: {
+                is: {
+                  OR: [
+                    { name: { contains: word, mode: "insensitive" as const } },
+                    {
+                      university: {
+                        is: {
+                          name: {
+                            contains: word,
+                            mode: "insensitive" as const,
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      ],
+    }));
+    const searchConditions: Prisma.ScholarshipWhereInput[] = [
+      { AND: textConditions },
+      ...(countryMatches.length
+        ? [{ hostCountryCode: { in: countryMatches } }]
+        : []),
+      ...(matchingFields.length
+        ? [{ fields: { hasSome: matchingFields } }]
+        : []),
+      ...(matchingDegrees.length
+        ? [{ degreeLevels: { hasSome: matchingDegrees as never[] } }]
+        : []),
+    ];
+    where = { AND: [baseWhere, { OR: searchConditions }] };
+  }
+
+  if (filters.applicationStatus || filters.internationalOnly) {
+    const statusMap = {
+      open: "OPEN",
+      upcoming: "UPCOMING",
+      closed: "CLOSED",
+      unconfirmed: "NOT_CONFIRMED",
+    } as const;
+    const requestedStatus = filters.applicationStatus
+      ? statusMap[filters.applicationStatus]
+      : undefined;
+    const statusCandidates = await db.scholarship.findMany({
+      where,
+      select: {
+        id: true,
+        hostCountryCode: true,
+        nationalityScope: true,
+        eligibleNationalities: true,
+        deadlineFacts: {
+          where: verifiedDeadline,
+          select: {
+            opensOn: true,
+            deadlineOn: true,
+            opensMonthDay: true,
+            deadlineMonthDay: true,
+          },
+        },
+      },
+    });
+    const statusIds = statusCandidates
+      .filter((candidate) => {
+        const matchesStatus =
+          !filters.applicationStatus ||
+          deadlineApplicationStatus(candidate.deadlineFacts, today) ===
+            requestedStatus;
+        const matchesInternational =
+          !filters.internationalOnly ||
+          candidate.nationalityScope === "ALL" ||
+          (candidate.nationalityScope === "LISTED" &&
+            Boolean(candidate.hostCountryCode) &&
+            candidate.eligibleNationalities.some(
+              (nationality) => nationality !== candidate.hostCountryCode,
+            ));
+        return matchesStatus && matchesInternational;
+      })
+      .map((candidate) => candidate.id);
+    where = { AND: [where, { id: { in: statusIds } }] };
+  }
+
+  let total = await db.scholarship.count({ where });
+  const pageSize = filters.pageSize || CATALOG_PAGE_SIZE;
+  const skip = (filters.page - 1) * pageSize;
+  let orderedIds: string[] | null = null;
+  let searchScores = new Map<string, number>();
+
+  if (filters.q && filters.sort === "relevant") {
+    let candidates = await db.scholarship.findMany({
       where,
       orderBy: [{ featured: "desc" }, { name: "asc" }],
-      skip: (filters.page - 1) * CATALOG_PAGE_SIZE,
-      take: CATALOG_PAGE_SIZE,
-      include: {
-        _count: { select: { deadlineFacts: true } },
+      select: {
+        id: true,
+        name: true,
+        providerName: true,
+        summary: true,
+        fields: true,
+        degreeLevels: true,
+        programs: {
+          select: {
+            program: {
+              select: {
+                name: true,
+                university: { select: { name: true } },
+              },
+            },
+          },
+        },
       },
-    }),
-  ]);
+    });
+    const query = filters.q.toLocaleLowerCase();
+    if (candidates.length === 0) {
+      const queryWords = normalizedWords(filters.q);
+      const nearby = await db.scholarship.findMany({
+        where: baseWhere,
+        orderBy: [{ featured: "desc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          providerName: true,
+          fields: true,
+          degreeLevels: true,
+          programs: {
+            select: {
+              program: {
+                select: {
+                  name: true,
+                  university: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      candidates = nearby.flatMap((candidate) => {
+        const searchable = [
+          candidate.name,
+          candidate.providerName,
+          ...candidate.fields,
+          ...candidate.degreeLevels,
+          ...candidate.programs.flatMap(({ program }) => [
+            program.name,
+            program.university.name,
+          ]),
+        ].flatMap(normalizedWords);
+        const matches = queryWords.map((word) => {
+          const threshold = word.length >= 8 ? 2 : word.length >= 5 ? 1 : 0;
+          return {
+            threshold,
+            distance: searchable.reduce(
+              (best, candidateWord) =>
+                Math.min(
+                  best,
+                  editDistanceAtMost(word, candidateWord, threshold),
+                ),
+              threshold + 1,
+            ),
+          };
+        });
+        if (
+          !matches.length ||
+          matches.some(({ distance, threshold }) => distance > threshold)
+        ) {
+          return [];
+        }
+        return [
+          {
+            ...candidate,
+            summary: "",
+          },
+        ];
+      });
+      if (candidates.length) {
+        where = {
+          AND: [baseWhere, { id: { in: candidates.map(({ id }) => id) } }],
+        };
+        total = candidates.length;
+      }
+    }
+    searchScores = new Map(
+      candidates.map((candidate) => {
+        const name = candidate.name.toLocaleLowerCase();
+        const provider = candidate.providerName.toLocaleLowerCase();
+        const universityNames = candidate.programs.map(({ program }) =>
+          program.university.name.toLocaleLowerCase(),
+        );
+        const fieldMatch = candidate.fields.some((field) =>
+          field.toLocaleLowerCase().includes(query),
+        );
+        const degreeMatch = candidate.degreeLevels.some((degree) =>
+          degree.toLocaleLowerCase().includes(query),
+        );
+        const universityMatch = universityNames.some((university) =>
+          university.includes(query),
+        );
+        const summaryMatch = candidate.summary
+          .toLocaleLowerCase()
+          .includes(query);
+        const score =
+          (name === query
+            ? 1000
+            : name.startsWith(query)
+              ? 800
+              : name.includes(query)
+                ? 700
+                : 0) +
+          (provider === query
+            ? 600
+            : provider.startsWith(query)
+              ? 500
+              : provider.includes(query)
+                ? 400
+                : 0) +
+          (universityMatch ? 350 : 0) +
+          (fieldMatch ? 300 : 0) +
+          (degreeMatch ? 250 : 0) +
+          (summaryMatch ? 100 : 0);
+        return [candidate.id, score];
+      }),
+    );
+    orderedIds = candidates
+      .sort(
+        (a, b) =>
+          (searchScores.get(b.id) ?? 0) - (searchScores.get(a.id) ?? 0) ||
+          a.name.localeCompare(b.name),
+      )
+      .slice(skip, skip + pageSize)
+      .map((candidate) => candidate.id);
+  }
+
+  if (filters.sort === "deadline_asc" || filters.sort === "deadline_desc") {
+    const dateCandidates = await db.scholarship.findMany({
+      where,
+      select: {
+        id: true,
+        deadlineFacts: {
+          where: verifiedDeadline,
+          select: { deadlineOn: true, deadlineMonthDay: true },
+        },
+      },
+    });
+    const dueDate = (
+      fact: (typeof dateCandidates)[number]["deadlineFacts"][number],
+    ) => {
+      if (fact.deadlineOn) return fact.deadlineOn.getTime();
+      if (!fact.deadlineMonthDay) return Number.POSITIVE_INFINITY;
+      const [month, day] = fact.deadlineMonthDay.split("-").map(Number);
+      let year = today.getUTCFullYear();
+      const due = Date.UTC(year, month - 1, day);
+      if (due < today.getTime()) year += 1;
+      return Date.UTC(year, month - 1, day);
+    };
+    orderedIds = dateCandidates
+      .map((candidate) => ({
+        id: candidate.id,
+        due: Math.min(
+          ...candidate.deadlineFacts.map(dueDate),
+          Number.POSITIVE_INFINITY,
+        ),
+      }))
+      .sort((a, b) => {
+        if (!Number.isFinite(a.due)) return Number.isFinite(b.due) ? 1 : 0;
+        if (!Number.isFinite(b.due)) return -1;
+        const compared =
+          filters.sort === "deadline_asc" ? a.due - b.due : b.due - a.due;
+        return compared || a.id.localeCompare(b.id);
+      })
+      .slice(skip, skip + pageSize)
+      .map(({ id }) => id);
+  }
+
+  const orderBy: Prisma.ScholarshipOrderByWithRelationInput[] =
+    filters.sort === "recent"
+      ? [{ createdAt: "desc" }, { name: "asc" }]
+      : filters.sort === "funded"
+        ? [{ fundingType: "asc" }, { name: "asc" }]
+        : filters.sort === "name_desc"
+          ? [{ name: "desc" }]
+          : [{ featured: "desc" }, { name: "asc" }];
+
+  const rows = await db.scholarship.findMany({
+    where: orderedIds ? { AND: [where, { id: { in: orderedIds } }] } : where,
+    orderBy: orderedIds ? undefined : orderBy,
+    skip: orderedIds ? undefined : skip,
+    take: orderedIds ? undefined : pageSize,
+    include: {
+      primarySource: { select: { url: true, title: true, verifiedAt: true } },
+      deadlineFacts: {
+        where: verifiedDeadline,
+        orderBy: [{ deadlineOn: "asc" }, { deadlineMonthDay: "asc" }],
+        select: {
+          opensOn: true,
+          deadlineOn: true,
+          opensMonthDay: true,
+          deadlineMonthDay: true,
+          cycle: true,
+        },
+      },
+      programs: {
+        select: {
+          program: {
+            select: { university: { select: { name: true } } },
+          },
+        },
+      },
+      _count: { select: { deadlineFacts: true } },
+    },
+  });
+  const rowsById = new Map(rows.map((row) => [row.id, row]));
+  const orderedRows = orderedIds
+    ? orderedIds
+        .map((id) => rowsById.get(id))
+        .filter((row) => row !== undefined)
+    : rows;
 
   const favoriteIds = new Set(
-    userId && rows.length > 0
+    userId && orderedRows.length > 0
       ? (
           await db.scholarshipFavorite.findMany({
             where: {
               userId,
-              scholarshipId: { in: rows.map((row) => row.id) },
+              scholarshipId: { in: orderedRows.map((row) => row.id) },
             },
             select: { scholarshipId: true },
           })
@@ -619,30 +1149,77 @@ export async function listScholarships(
   );
 
   return {
-    items: rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      providerName: row.providerName,
-      providerUrl: row.providerUrl,
-      hostCountryCode: row.hostCountryCode,
-      fundingType: row.fundingType,
-      degreeLevels: row.degreeLevels,
-      nationalityScope: row.nationalityScope,
-      eligibleNationalities: row.eligibleNationalities,
-      fieldScope: row.fieldScope,
-      fields: row.fields,
-      summary: row.summary,
-      status: row.verificationStatus,
-      featured: row.featured,
-      lastVerifiedAt: isoDate(row.lastVerifiedAt),
-      nextReviewAt: isoDate(row.nextReviewAt),
-      deadlineCount: row._count.deadlineFacts,
-      isFavorite: favoriteIds.has(row.id),
-    })),
+    items: orderedRows.map((row) => {
+      const sortedDeadlines = row.deadlineFacts
+        .map((fact) => {
+          if (fact.deadlineOn) {
+            return { fact, date: fact.deadlineOn.getTime() };
+          }
+          if (!fact.deadlineMonthDay) return null;
+          const [month, day] = fact.deadlineMonthDay.split("-").map(Number);
+          let year = today.getUTCFullYear();
+          let date = Date.UTC(year, month - 1, day);
+          if (date < today.getTime()) {
+            year += 1;
+            date = Date.UTC(year, month - 1, day);
+          }
+          return { fact, date };
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+        .sort((a, b) => a.date - b.date);
+      const upcomingDeadline = sortedDeadlines.find(
+        (entry) => entry.date >= today.getTime(),
+      );
+      const selectedDeadline =
+        upcomingDeadline ?? sortedDeadlines[sortedDeadlines.length - 1];
+      const currentDeadline = selectedDeadline?.fact;
+      const applicationStatus = !currentDeadline
+        ? "NOT_CONFIRMED"
+        : selectedDeadline.date < today.getTime()
+          ? "CLOSED"
+          : currentDeadline.opensOn && currentDeadline.opensOn > today
+            ? "UPCOMING"
+            : currentDeadline.opensMonthDay &&
+                currentDeadline.opensMonthDay > todayMonthDay
+              ? "UPCOMING"
+              : "OPEN";
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        providerName: row.providerName,
+        providerUrl: row.providerUrl,
+        hostCountryCode: row.hostCountryCode,
+        fundingType: row.fundingType,
+        fundingCoverage: validFundingCoverage(row.fundingCoverage),
+        degreeLevels: row.degreeLevels,
+        nationalityScope: row.nationalityScope,
+        eligibleNationalities: row.eligibleNationalities,
+        fieldScope: row.fieldScope,
+        fields: row.fields,
+        summary: row.summary,
+        status: row.verificationStatus,
+        featured: row.featured,
+        lastVerifiedAt: isoDate(row.lastVerifiedAt),
+        nextReviewAt: isoDate(row.nextReviewAt),
+        deadlineCount: row._count.deadlineFacts,
+        deadlineOn:
+          currentDeadline?.deadlineOn?.toISOString().slice(0, 10) ??
+          currentDeadline?.deadlineMonthDay ??
+          null,
+        deadlineCycle: currentDeadline?.cycle ?? null,
+        applicationStatus,
+        universityNames: [
+          ...new Set(
+            row.programs.map(({ program }) => program.university.name),
+          ),
+        ],
+        isFavorite: favoriteIds.has(row.id),
+      };
+    }),
     total,
     page: filters.page,
-    pageCount: Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE)),
+    pageCount: Math.max(1, Math.ceil(total / pageSize)),
   };
 }
 
@@ -662,12 +1239,30 @@ function mapScholarship(row: ScholarshipDetailRow): ScholarshipDetail | null {
     providerUrl: row.providerUrl,
     hostCountryCode: row.hostCountryCode,
     fundingType: row.fundingType,
+    fundingCoverage: validFundingCoverage(row.fundingCoverage),
     degreeLevels: row.degreeLevels,
     nationalityScope: row.nationalityScope,
     eligibleNationalities: row.eligibleNationalities,
     fieldScope: row.fieldScope,
     fields: row.fields,
     summary: row.summary,
+    hostUniversities: [
+      ...new Map(
+        row.programs
+          .filter(
+            ({ program }) =>
+              visibleStatusSet.has(program.verificationStatus) &&
+              visibleStatusSet.has(program.university.verificationStatus),
+          )
+          .map(({ program }) => [
+            program.university.slug,
+            {
+              name: program.university.name,
+              slug: program.university.slug,
+            },
+          ]),
+      ).values(),
+    ],
     provenance: toProvenance(
       row.verificationStatus,
       row.lastVerifiedAt,

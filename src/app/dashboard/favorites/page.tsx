@@ -4,6 +4,8 @@ import { Bookmark, ArrowUpRight } from "lucide-react";
 
 import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { VerificationBadge } from "@/components/catalog/verification";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { Button } from "@/components/ui/button";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { listCatalogFavorites } from "@/lib/catalog/favorites";
@@ -27,39 +29,29 @@ export default async function FavoritesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-          Student workspace
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-          Your favorites
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm leading-6">
-          Keep promising universities and scholarships together while you
-          explore. Always check the linked official source before applying.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Student workspace"
+        title="Saved Universities"
+        description="Keep promising universities and scholarships together while you explore. Always check the linked official source before applying."
+        icon={Bookmark}
+      />
 
       {favorites.length === 0 ? (
-        <div className="surface-card flex flex-col items-center px-6 py-12 text-center">
-          <Bookmark
-            aria-hidden="true"
-            className="text-muted-foreground size-6"
-          />
-          <h2 className="mt-3 text-base font-semibold">Nothing saved yet</h2>
-          <p className="text-muted-foreground mt-1 max-w-md text-sm leading-6">
-            Save a university or scholarship from its catalog card or detail
-            page and it will appear here.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button asChild size="sm">
-              <Link href="/universities">Explore universities</Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/scholarships">Find scholarships</Link>
-            </Button>
-          </div>
-        </div>
+        <EmptyState
+          icon={Bookmark}
+          title="Nothing saved yet"
+          description="Save a university or scholarship from its catalog card or detail page and it will appear here."
+          action={
+            <>
+              <Button asChild size="sm">
+                <Link href="/dashboard/universities">Explore universities</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/dashboard/scholarships">Find scholarships</Link>
+              </Button>
+            </>
+          }
+        />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {favorites.map((favorite) => {

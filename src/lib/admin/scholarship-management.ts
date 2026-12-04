@@ -51,6 +51,7 @@ export type AdminScholarshipDetail = {
   providerUrl: string;
   hostCountryCode: string | null;
   fundingType: string;
+  fundingCoverage: string[];
   degreeLevels: string[];
   nationalityScope: string;
   eligibleNationalities: string[];
@@ -230,6 +231,7 @@ export async function getAdminScholarship(
     providerUrl: row.providerUrl,
     hostCountryCode: row.hostCountryCode,
     fundingType: row.fundingType,
+    fundingCoverage: row.fundingCoverage,
     degreeLevels: row.degreeLevels,
     nationalityScope: row.nationalityScope,
     eligibleNationalities: row.eligibleNationalities,
@@ -353,6 +355,7 @@ export async function createAdminScholarship(input: {
         providerUrl: String(fields.providerUrl),
         hostCountryCode: (fields.hostCountryCode as string | null) ?? null,
         fundingType: fields.fundingType as never,
+        fundingCoverage: fields.fundingCoverage as never,
         degreeLevels: fields.degreeLevels as never,
         nationalityScope: fields.nationalityScope as never,
         eligibleNationalities: fields.eligibleNationalities as never,
@@ -516,6 +519,7 @@ export async function updateAdminScholarship(input: {
         providerUrl: String(fields.providerUrl),
         hostCountryCode: (fields.hostCountryCode as string | null) ?? null,
         fundingType: fields.fundingType as never,
+        fundingCoverage: fields.fundingCoverage as never,
         degreeLevels: fields.degreeLevels as never,
         nationalityScope: fields.nationalityScope as never,
         eligibleNationalities: fields.eligibleNationalities as never,

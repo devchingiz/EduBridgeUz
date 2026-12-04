@@ -17,7 +17,6 @@ const productionEnvironment: Record<string, string> = {
   SMTP_HOST: "smtp.example.test",
   SMTP_PORT: "587",
   EMAIL_FROM: "EduBridge <no-reply@edubridge.com>",
-  EMAIL_VERIFICATION_ENFORCEMENT_START: "2026-01-01T00:00:00.000Z",
   SECURITY_CONTACT_EMAIL: "security@edubridge.com",
   PRIVACY_CONTACT_EMAIL: "privacy@edubridge.com",
   STORAGE_REGION: "us-east-1",

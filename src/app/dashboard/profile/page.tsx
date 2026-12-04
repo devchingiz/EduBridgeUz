@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { GateBanner } from "@/components/dashboard/gate-banner";
+import { ProfileHero } from "@/components/dashboard/profile-hero";
 import { Button } from "@/components/ui/button";
 import { getWorkspaceStatus, requireUser } from "@/lib/auth/dal";
-import { requireEmailVerification } from "@/lib/auth/verification-policy";
+import { COUNTRY_OPTIONS } from "@/lib/data/countries";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = {
@@ -14,44 +15,50 @@ export const metadata: Metadata = {
 
 export default async function ProfilePage() {
   const session = await requireUser();
-  requireEmailVerification(session.user);
   const status = await getWorkspaceStatus(session.user);
   const profile = status.profile;
+  const completionPercent = Math.round(
+    [
+      Boolean(profile?.nationality),
+      Boolean(profile?.residenceCountry),
+      Boolean(profile?.targetDegree),
+      Boolean(profile?.fieldsOfStudy.length),
+    ].filter(Boolean).length * 25,
+  );
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-          Your account
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-          Study profile
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Keep your preferences current so recommendations stay relevant.
-        </p>
-      </div>
+      <ProfileHero
+        user={session.user}
+        profile={profile}
+        completionPercent={completionPercent}
+        profileComplete={status.profileComplete}
+        canUseWorkspace={status.canUseWorkspace}
+      />
 
       <GateBanner status={status} />
 
       {status.canUseWorkspace ? (
-        <ProfileForm
-          isMinor={status.isMinor}
-          defaults={{
-            name: session.user.name,
-            nationality: profile?.nationality ?? "",
-            residenceCountry: profile?.residenceCountry ?? "",
-            currentDegree: profile?.currentDegree ?? "",
-            targetDegree: profile?.targetDegree ?? "",
-            fieldsOfStudy: profile?.fieldsOfStudy ?? [],
-            englishTest: profile?.englishTest ?? "",
-            englishScore: profile?.englishScore ?? "",
-            budgetAmount: profile?.budgetAmount?.toString() ?? "",
-            budgetCurrency: profile?.budgetCurrency ?? "",
-            guardianName: profile?.guardianName ?? "",
-            guardianEmail: profile?.guardianEmail ?? "",
-          }}
-        />
+        <div id="profile-form" className="scroll-mt-24">
+          <ProfileForm
+            isMinor={status.isMinor}
+            countryOptions={COUNTRY_OPTIONS}
+            defaults={{
+              name: session.user.name,
+              nationality: profile?.nationality ?? "",
+              residenceCountry: profile?.residenceCountry ?? "",
+              currentDegree: profile?.currentDegree ?? "",
+              targetDegree: profile?.targetDegree ?? "",
+              fieldsOfStudy: profile?.fieldsOfStudy ?? [],
+              englishTest: profile?.englishTest ?? "",
+              englishScore: profile?.englishScore ?? "",
+              budgetAmount: profile?.budgetAmount?.toString() ?? "",
+              budgetCurrency: profile?.budgetCurrency ?? "",
+              guardianName: profile?.guardianName ?? "",
+              guardianEmail: profile?.guardianEmail ?? "",
+            }}
+          />
+        </div>
       ) : (
         <div className="surface-card p-5 sm:p-6">
           <h2 className="text-sm font-semibold">Your profile is locked</h2>

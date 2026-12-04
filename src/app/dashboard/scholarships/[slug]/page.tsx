@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { requireWorkspace } from "@/lib/auth/dal";
 import {
   ELIGIBILITY_LABELS,
+  FUNDING_COVERAGE_LABELS,
   FUNDING_LABELS,
   REQUIREMENT_LABELS,
   type EligibilityScopeValue,
@@ -107,6 +108,15 @@ export default async function DashboardScholarshipDetailPage({
               {degreeLabel(degree)}
             </Badge>
           ))}
+          {scholarship.fundingCoverage.map((coverage) => (
+            <Badge
+              key={coverage}
+              variant="outline"
+              title="Coverage explicitly recorded from the cited source"
+            >
+              {FUNDING_COVERAGE_LABELS[coverage]}
+            </Badge>
+          ))}
           <Badge variant="outline">
             {
               ELIGIBILITY_LABELS[
@@ -166,6 +176,28 @@ export default async function DashboardScholarshipDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <div className="min-w-0 space-y-7">
+          {scholarship.hostUniversities.length ? (
+            <section aria-labelledby="dashboard-scholarship-host-universities">
+              <h2
+                id="dashboard-scholarship-host-universities"
+                className="text-lg font-semibold tracking-[-0.02em]"
+              >
+                Host universities
+              </h2>
+              <div className="surface-card mt-3 flex flex-wrap gap-2 p-4">
+                {scholarship.hostUniversities.map((university) => (
+                  <Link
+                    key={university.slug}
+                    href={`/dashboard/universities/${university.slug}`}
+                    className="text-primary rounded-full border px-3 py-1.5 text-[12px] font-medium hover:underline"
+                  >
+                    {university.name}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           <section aria-labelledby="dashboard-scholarship-eligibility">
             <h2
               id="dashboard-scholarship-eligibility"

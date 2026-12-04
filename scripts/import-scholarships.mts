@@ -1,10 +1,9 @@
 /**
  * Imports the hand-researched scholarship dataset into EduBridge.
  *
- * The JSON files in `data/` are built from official provider pages only. This
- * script performs no network calls: every record was checked before it was
- * written to the dataset, and the source URL, publisher, title, access date and
- * verification date travel with each scholarship.
+ * The JSON files in `data/` are built from official sources. This script
+ * performs no network calls. Records without current verification can be
+ * imported as NEEDS_REVIEW leads, without a verified source date.
  *
  * Run with `npm run db:import:scholarships` while the local database is running.
  * Use `--dry-run` to validate the dataset and report duplicates without writing.
@@ -18,6 +17,7 @@ import { z } from "zod";
 
 import {
   ELIGIBILITY_SCOPES,
+  FUNDING_COVERAGE,
   FUNDING_TYPES,
   REVIEW_INTERVAL_DAYS,
 } from "../src/lib/catalog/constants.ts";
@@ -35,6 +35,8 @@ const REPORT_PATH = path.join(
 const DRY_RUN = process.argv.includes("--dry-run");
 const IMPORT_NOTE =
   "Imported from an official provider page checked during scholarship research.";
+const HISTORICAL_LEAD_NOTE =
+  "Imported as a historical lead; current availability and eligibility require official confirmation.";
 
 const degreeValues = DEGREE_LEVELS.map((item) => item.value);
 const countryCodes = [...COUNTRY_CODES];
@@ -53,6 +55,7 @@ const researchRecordSchema = z
     providerUrl: httpUrl,
     hostCountryCode: z.enum(countryCodes).nullable(),
     fundingType: z.enum(FUNDING_TYPES),
+    fundingCoverage: z.array(z.enum(FUNDING_COVERAGE)).optional().default([]),
     // An empty list is honest for postdoctoral or non-degree awards; the
     // reviewer UI still requires a degree level when a human edits the record.
     degreeLevels: z.array(z.enum(degreeValues)),
@@ -61,15 +64,35 @@ const researchRecordSchema = z
     fieldScope: z.enum(ELIGIBILITY_SCOPES),
     fields: z.array(z.string().trim().min(2).max(120)),
     summary: z.string().trim().min(20).max(1200),
+    verificationStatus: z
+      .enum(["VERIFIED", "NEEDS_REVIEW"])
+      .default("VERIFIED"),
     sourceUrl: httpUrl,
     sourcePublisher: z.string().trim().min(2).max(200),
     sourceTitle: z.string().trim().min(2).max(300),
     sourceAccessedAt: isoDay,
-    sourceVerifiedAt: isoDay,
+    sourceVerifiedAt: isoDay.nullable(),
     sourceNotes: z.string().trim().max(600).nullable(),
     evidence: z.string().trim().min(10).max(1200),
   })
   .superRefine((record, ctx) => {
+    if (record.verificationStatus === "VERIFIED" && !record.sourceVerifiedAt) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sourceVerifiedAt"],
+        message: "Verified records require a source verification date.",
+      });
+    }
+    if (
+      record.verificationStatus === "NEEDS_REVIEW" &&
+      record.sourceVerifiedAt
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sourceVerifiedAt"],
+        message: "Unreviewed leads cannot have a source verification date.",
+      });
+    }
     if (
       record.nationalityScope === "LISTED" &&
       record.eligibleNationalities.length === 0
@@ -149,7 +172,8 @@ type Report = {
       | "sourceVerifiedAt"
       | "sourceNotes"
       | "evidence"
-    > & { slug: string; status: "VERIFIED" }
+      | "fundingCoverage"
+    > & { slug: string; status: "VERIFIED" | "NEEDS_REVIEW" }
   >;
   countsBefore: Record<string, number>;
   countsAfter: Record<string, number>;
@@ -299,13 +323,17 @@ async function citationId(record: ResearchRecord): Promise<string> {
       publisher: record.sourcePublisher,
       title: record.sourceTitle,
       accessedAt: asDate(record.sourceAccessedAt),
-      verifiedAt: asDate(record.sourceVerifiedAt),
+      verifiedAt: record.sourceVerifiedAt
+        ? asDate(record.sourceVerifiedAt)
+        : null,
       notes: record.sourceNotes ?? IMPORT_NOTE,
     },
     update: {
       publisher: record.sourcePublisher,
       title: record.sourceTitle,
-      verifiedAt: asDate(record.sourceVerifiedAt),
+      ...(record.sourceVerifiedAt
+        ? { verifiedAt: asDate(record.sourceVerifiedAt) }
+        : {}),
     },
     select: { id: true },
   });
@@ -319,10 +347,18 @@ async function main(): Promise<void> {
   report.validRecords = records.length;
 
   const existing = await prisma.scholarship.findMany({
-    select: { slug: true, name: true, providerName: true },
+    select: {
+      slug: true,
+      name: true,
+      providerName: true,
+      verificationStatus: true,
+    },
   });
   const usedSlugs = new Set(existing.map((row) => row.slug));
   const seenKeys = new Set(existing.map(duplicateKey));
+  const existingByKey = new Map(
+    existing.map((row) => [duplicateKey(row), row]),
+  );
   const prepared: Array<{ record: ResearchRecord; slug: string }> = [];
 
   for (const record of records) {
@@ -334,6 +370,32 @@ async function main(): Promise<void> {
         providerName: record.providerName,
         file: record.file,
       });
+      const existingRow = existingByKey.get(key);
+      if (existingRow) {
+        report.records.push({
+          slug: existingRow.slug,
+          status: existingRow.verificationStatus,
+          name: record.name,
+          providerName: record.providerName,
+          providerUrl: record.providerUrl,
+          hostCountryCode: record.hostCountryCode,
+          fundingType: record.fundingType,
+          fundingCoverage: record.fundingCoverage,
+          degreeLevels: record.degreeLevels,
+          nationalityScope: record.nationalityScope,
+          eligibleNationalities: record.eligibleNationalities,
+          fieldScope: record.fieldScope,
+          fields: record.fields,
+          summary: record.summary,
+          sourceUrl: record.sourceUrl,
+          sourcePublisher: record.sourcePublisher,
+          sourceTitle: record.sourceTitle,
+          sourceAccessedAt: record.sourceAccessedAt,
+          sourceVerifiedAt: record.sourceVerifiedAt,
+          sourceNotes: record.sourceNotes,
+          evidence: record.evidence,
+        });
+      }
       continue;
     }
     seenKeys.add(key);
@@ -354,16 +416,21 @@ async function main(): Promise<void> {
           providerUrl: record.providerUrl,
           hostCountryCode: record.hostCountryCode,
           fundingType: record.fundingType,
+          fundingCoverage: record.fundingCoverage,
           degreeLevels: record.degreeLevels,
           nationalityScope: record.nationalityScope,
           eligibleNationalities: record.eligibleNationalities,
           fieldScope: record.fieldScope,
           fields: record.fields,
           summary: record.summary,
-          verificationStatus: "VERIFIED",
+          verificationStatus: record.verificationStatus,
           featured: false,
-          lastVerifiedAt: asDate(record.sourceVerifiedAt),
-          nextReviewAt: reviewDate(record.sourceVerifiedAt),
+          lastVerifiedAt: record.sourceVerifiedAt
+            ? asDate(record.sourceVerifiedAt)
+            : null,
+          nextReviewAt: record.sourceVerifiedAt
+            ? reviewDate(record.sourceVerifiedAt)
+            : null,
           primarySourceId: sourceId,
         },
         select: { id: true },
@@ -375,8 +442,11 @@ async function main(): Promise<void> {
           entityId: saved.id,
           decision: "IMPORT",
           fromStatus: null,
-          toStatus: "VERIFIED",
-          note: IMPORT_NOTE,
+          toStatus: record.verificationStatus,
+          note:
+            record.verificationStatus === "NEEDS_REVIEW"
+              ? HISTORICAL_LEAD_NOTE
+              : IMPORT_NOTE,
         },
       });
       report.reviewsCreated += 1;
@@ -390,7 +460,7 @@ async function main(): Promise<void> {
           metadata: {
             sourceUrl: record.sourceUrl,
             providerName: record.providerName,
-            verificationStatus: "VERIFIED",
+            verificationStatus: record.verificationStatus,
           },
         },
       });
@@ -398,12 +468,13 @@ async function main(): Promise<void> {
       report.created += 1;
       report.records.push({
         slug,
-        status: "VERIFIED",
+        status: record.verificationStatus,
         name: record.name,
         providerName: record.providerName,
         providerUrl: record.providerUrl,
         hostCountryCode: record.hostCountryCode,
         fundingType: record.fundingType,
+        fundingCoverage: record.fundingCoverage,
         degreeLevels: record.degreeLevels,
         nationalityScope: record.nationalityScope,
         eligibleNationalities: record.eligibleNationalities,
@@ -423,12 +494,13 @@ async function main(): Promise<void> {
     for (const { record, slug } of prepared) {
       report.records.push({
         slug,
-        status: "VERIFIED",
+        status: record.verificationStatus,
         name: record.name,
         providerName: record.providerName,
         providerUrl: record.providerUrl,
         hostCountryCode: record.hostCountryCode,
         fundingType: record.fundingType,
+        fundingCoverage: record.fundingCoverage,
         degreeLevels: record.degreeLevels,
         nationalityScope: record.nationalityScope,
         eligibleNationalities: record.eligibleNationalities,

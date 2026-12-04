@@ -23,9 +23,8 @@ import {
   type RegistrationOutcome,
 } from "@/lib/auth/service";
 import { validateSessionToken } from "@/lib/auth/session";
-import { findToken } from "@/lib/auth/tokens";
+import { findToken, issueToken } from "@/lib/auth/tokens";
 import { getWorkspaceStatus } from "@/lib/auth/dal";
-import { getVerificationRequirement } from "@/lib/auth/verification-policy";
 import { rateLimit, rateLimitKey } from "@/lib/security/rate-limit";
 import type { ProfileInput, RegisterInput } from "@/lib/validation/auth";
 
@@ -201,8 +200,14 @@ describe("registration and sign-in", () => {
 
   it("verifies an email once and rejects a reused token", async () => {
     const result = await registerAdult();
+    const verificationToken = (
+      await issueToken({
+        userId: result.userId,
+        purpose: "EMAIL_VERIFICATION",
+      })
+    ).token;
 
-    const verified = await verifyEmailToken(result.verificationToken);
+    const verified = await verifyEmailToken(verificationToken);
     expect(verified.ok).toBe(true);
 
     const user = await db.user.findUniqueOrThrow({
@@ -211,7 +216,7 @@ describe("registration and sign-in", () => {
     });
     expect(user.emailVerifiedAt).toBeInstanceOf(Date);
 
-    const reused = await verifyEmailToken(result.verificationToken);
+    const reused = await verifyEmailToken(verificationToken);
     expect(reused).toEqual({ ok: false });
 
     const resend = await resendVerificationEmail(result.userId);
@@ -220,6 +225,12 @@ describe("registration and sign-in", () => {
 
   it("rejects invalid and expired verification tokens without logging them", async () => {
     const result = await registerAdult();
+    const verificationToken = (
+      await issueToken({
+        userId: result.userId,
+        purpose: "EMAIL_VERIFICATION",
+      })
+    ).token;
     const invalidToken = "not-a-real-verification-token-value";
 
     const logSpies = [
@@ -249,11 +260,11 @@ describe("registration and sign-in", () => {
       });
 
       expect(
-        await findToken(result.verificationToken, "EMAIL_VERIFICATION"),
+        await findToken(verificationToken, "EMAIL_VERIFICATION"),
       ).toBeNull();
-      await expect(verifyEmailToken(result.verificationToken)).resolves.toEqual(
-        { ok: false },
-      );
+      await expect(verifyEmailToken(verificationToken)).resolves.toEqual({
+        ok: false,
+      });
 
       const user = await db.user.findUniqueOrThrow({
         where: { id: result.userId },
@@ -262,7 +273,7 @@ describe("registration and sign-in", () => {
       expect(user.emailVerifiedAt).toBeNull();
     } finally {
       const output = JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls));
-      expect(output).not.toContain(result.verificationToken);
+      expect(output).not.toContain(verificationToken);
       expect(output).not.toContain(invalidToken);
       logSpies.forEach((spy) => spy.mockRestore());
     }
@@ -295,7 +306,13 @@ describe("registration and sign-in", () => {
 
   it("sends recovery links without changing a verified account", async () => {
     const result = await registerAdult();
-    const verified = await verifyEmailToken(result.verificationToken);
+    const verificationToken = (
+      await issueToken({
+        userId: result.userId,
+        purpose: "EMAIL_VERIFICATION",
+      })
+    ).token;
+    const verified = await verifyEmailToken(verificationToken);
     expect(verified.ok).toBe(true);
 
     const before = new Set(await mailFileNames());
@@ -343,7 +360,7 @@ describe("registration and sign-in", () => {
           usedAt: null,
         },
       }),
-    ).toBe(1);
+    ).toBe(0);
 
     const before = new Set(await mailFileNames());
     const duplicate = await registerAccount(adultInput());
@@ -362,7 +379,7 @@ describe("registration and sign-in", () => {
           usedAt: null,
         },
       }),
-    ).toBe(1);
+    ).toBe(0);
 
     const messages = await newMailRecords(before);
     expect(messages.filter((mail) => mail.tag === "verify-email")).toHaveLength(
@@ -404,16 +421,28 @@ describe("registration and sign-in", () => {
     expect(result.reason).toBe("password_rejected");
   });
 
-  it("requires verification for a newly registered unverified adult", async () => {
+  it("lets a newly registered unverified adult use the workspace", async () => {
+    const mailBefore = new Set(await mailFileNames());
     const result = await registerAdult();
     const session = await validateSessionToken(result.sessionToken);
 
     expect(session).not.toBeNull();
-    expect(getVerificationRequirement(session!.user)).toEqual({
-      state: "required",
-      reason: "new_account",
-    });
     expect(session!.user.emailVerifiedAt).toBeNull();
+    expect(result.verificationToken).toBeNull();
+    expect(
+      await db.authToken.count({
+        where: {
+          userId: result.userId,
+          purpose: "EMAIL_VERIFICATION",
+          usedAt: null,
+        },
+      }),
+    ).toBe(0);
+    expect(
+      (await newMailRecords(mailBefore)).filter(
+        (message) => message.tag === "verify-email",
+      ),
+    ).toHaveLength(0);
 
     const status = await getWorkspaceStatus(session!.user);
     expect(status.canUseWorkspace).toBe(true);
@@ -421,13 +450,17 @@ describe("registration and sign-in", () => {
 
   it("keeps an existing verified session usable", async () => {
     const result = await registerAdult();
-    expect((await verifyEmailToken(result.verificationToken)).ok).toBe(true);
+    const verificationToken = (
+      await issueToken({
+        userId: result.userId,
+        purpose: "EMAIL_VERIFICATION",
+      })
+    ).token;
+    expect((await verifyEmailToken(verificationToken)).ok).toBe(true);
 
     const session = await validateSessionToken(result.sessionToken);
     expect(session).not.toBeNull();
-    expect(getVerificationRequirement(session!.user)).toEqual({
-      state: "verified",
-    });
+    expect(session!.user.emailVerifiedAt).toBeInstanceOf(Date);
   });
 });
 

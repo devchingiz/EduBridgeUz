@@ -321,8 +321,12 @@ export default async function UniversityDiscoveryDetailPage({
         ) : null}
       </header>
 
-      {hasCatalogBenchmarkData(benchmarks) ? (
-        <CatalogBenchmarkPanel benchmarks={benchmarks} variant="full" />
+      {hasCatalogBenchmarkData(benchmarks, false) ? (
+        <CatalogBenchmarkPanel
+          benchmarks={benchmarks}
+          variant="full"
+          showTuition={false}
+        />
       ) : null}
 
       {availableFacts.length > 0 ? (
@@ -400,9 +404,6 @@ export default async function UniversityDiscoveryDetailPage({
             Costs are shown only when supported by a cited source; periods and
             applicant groups are kept as published.
           </p>
-          {hasBenchmarkForKind(benchmarks, "tuition") ? (
-            <BenchmarkStrip benchmarks={benchmarks} kind="tuition" />
-          ) : null}
           <div className="mt-4 space-y-4">
             {programsWithCosts.map((program) => (
               <div key={program.id} className="rounded-lg border p-4">

@@ -1,5 +1,9 @@
-import { Info } from "lucide-react";
+import { Info, LibraryBig } from "lucide-react";
 
+import {
+  StudyCardBackdrop,
+  StudyIconTile,
+} from "@/components/dashboard/study-decor";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -128,14 +132,14 @@ function Metric({
   );
 }
 
-export type BenchmarkStripKind =
-  "tuition" | "scholarship" | "program" | "deadline";
+export type BenchmarkStripKind = "scholarship" | "program" | "deadline";
 
 export function hasCatalogBenchmarkData(
   benchmarks: CatalogBenchmarks,
+  showTuition = true,
 ): boolean {
   return Boolean(
-    benchmarks.tuition.length ||
+    (showTuition && benchmarks.tuition.length) ||
     benchmarks.fundingMix.length ||
     benchmarks.languages.length ||
     benchmarks.intakeMonths.length ||
@@ -147,7 +151,6 @@ export function hasBenchmarkForKind(
   benchmarks: CatalogBenchmarks,
   kind: BenchmarkStripKind,
 ): boolean {
-  if (kind === "tuition") return benchmarks.tuition.length > 0;
   if (kind === "scholarship") return benchmarks.fundingMix.length > 0;
   if (kind === "program") {
     return (
@@ -162,20 +165,30 @@ export function CatalogBenchmarkPanel({
   benchmarks,
   variant = "full",
   currency,
+  showTuition = true,
   className,
 }: {
   benchmarks: CatalogBenchmarks;
   variant?: "compact" | "full";
   currency?: string;
+  showTuition?: boolean;
   className?: string;
 }) {
-  if (!hasCatalogBenchmarkData(benchmarks)) return null;
+  if (!hasCatalogBenchmarkData(benchmarks, showTuition)) return null;
 
-  const tuitionRows = currency
-    ? benchmarks.tuition.filter((row) => row.currency === currency)
-    : benchmarks.tuition;
-  const shownTuition = tuitionRows.length ? tuitionRows : benchmarks.tuition;
-  const tuitionSummary = catalogTuitionSummary(benchmarks, currency);
+  const tuitionRows = !showTuition
+    ? []
+    : currency
+      ? benchmarks.tuition.filter((row) => row.currency === currency)
+      : benchmarks.tuition;
+  const shownTuition = showTuition
+    ? tuitionRows.length
+      ? tuitionRows
+      : benchmarks.tuition
+    : [];
+  const tuitionSummary = showTuition
+    ? catalogTuitionSummary(benchmarks, currency)
+    : null;
   const topLanguage = benchmarks.languages[0];
   const topIntake = benchmarks.intakeMonths[0];
   const topFunding = benchmarks.fundingMix[0];
@@ -184,16 +197,20 @@ export function CatalogBenchmarkPanel({
   return (
     <Card
       className={cn(
-        "border-primary/20 bg-accent/10 shadow-none",
+        "border-primary/20 bg-accent/10 relative overflow-hidden shadow-none",
         compact ? "p-4" : "",
         className,
       )}
     >
-      <CardHeader className={compact ? "p-0 pb-3" : undefined}>
+      <StudyCardBackdrop icon={LibraryBig} pattern="grid" formula="π" />
+      <CardHeader className={cn("relative", compact ? "p-0 pb-3" : undefined)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className={compact ? "text-sm" : "text-base"}>
-            Catalog benchmarks
-          </CardTitle>
+          <div className="flex items-center gap-2.5">
+            <StudyIconTile icon={LibraryBig} className="size-8 rounded-lg" />
+            <CardTitle className={compact ? "text-sm" : "text-base"}>
+              Catalog benchmarks
+            </CardTitle>
+          </div>
           <BenchmarkLabel />
         </div>
         <CardDescription className="text-[12px] leading-5">
@@ -202,12 +219,18 @@ export function CatalogBenchmarkPanel({
           for any university.
         </CardDescription>
       </CardHeader>
-      <CardContent className={compact ? "space-y-3 p-0" : "space-y-4"}>
+      <CardContent
+        className={cn("relative", compact ? "space-y-3 p-0" : "space-y-4")}
+      >
         {compact ? (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div
+            className={`grid gap-3 ${
+              showTuition ? "sm:grid-cols-3" : "sm:grid-cols-2"
+            }`}
+          >
             {tuitionSummary ? (
-              <div>
-                <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              <div className="border-primary/10 bg-card/65 rounded-xl border p-3">
+                <p className="text-muted-foreground text-[10px] font-semibold tracking-[0.1em] uppercase">
                   Tuition context
                 </p>
                 <p className="mt-1 text-sm font-medium">{tuitionSummary}</p>
@@ -223,8 +246,8 @@ export function CatalogBenchmarkPanel({
               </div>
             ) : null}
             {topFunding ? (
-              <div>
-                <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              <div className="border-primary/10 bg-card/65 rounded-xl border p-3">
+                <p className="text-muted-foreground text-[10px] font-semibold tracking-[0.1em] uppercase">
                   Scholarship mix
                 </p>
                 <p className="mt-1 text-sm font-medium">
@@ -239,8 +262,8 @@ export function CatalogBenchmarkPanel({
               </div>
             ) : null}
             {topLanguage || benchmarks.averageDurationMonths ? (
-              <div>
-                <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              <div className="border-primary/10 bg-card/65 rounded-xl border p-3">
+                <p className="text-muted-foreground text-[10px] font-semibold tracking-[0.1em] uppercase">
                   Program shape
                 </p>
                 {topLanguage ? (
@@ -366,9 +389,6 @@ export function BenchmarkStrip({
   if (!hasBenchmarkForKind(benchmarks, kind)) return null;
 
   const text = (() => {
-    if (kind === "tuition") {
-      return catalogTuitionSummary(benchmarks);
-    }
     if (kind === "scholarship") {
       const top = benchmarks.fundingMix[0];
       return top

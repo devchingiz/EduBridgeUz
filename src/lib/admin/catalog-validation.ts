@@ -137,6 +137,7 @@ export function scholarshipFieldInput(
     degreeLevels: list(raw.degreeLevels),
     eligibleNationalities: list(raw.eligibleNationalities),
     fields: list(raw.fields),
+    fundingCoverage: list(raw.fundingCoverage),
   };
 }
 

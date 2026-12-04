@@ -91,7 +91,7 @@ Planned milestones
 | `/privacy`, `/terms`, `/data-sources`         | Trust documents                                               |
 | `(auth)`                                      | Shared auth shell; no session required to render              |
 | `/register`, `/login`                         | Account creation and sign-in                                  |
-| `/verify-email`                               | Render a confirmation screen; POST consumes the token         |
+| `/verify-email`                               | Administrative confirmation screen; POST consumes the token   |
 | `/forgot-password`, `/reset-password`         | Request and complete a password reset                         |
 | `/guardian-consent/[token]`                   | Guardian review and decision page                             |
 | `/guardian-consent/complete`                  | Decision receipt                                              |
@@ -178,7 +178,7 @@ Limits are defined in `src/lib/auth/rate-limits.ts` and documented in [SECURITY.
 - `guardianConsentRequired` — minor without a recorded `guardianConsentAt`.
 - `canUseWorkspace` — an active session and, for minors, recorded guardian consent. Email verification is optional.
 
-`requireWorkspace` redirects unverified users to `/verify-email?pending=1` and unconsented minors to `/dashboard/guardian-consent`. Account settings stay reachable so a locked-out student can still change their password or delete their account.
+`requireWorkspace` does not require email verification. It requires a valid session and, for minors, recorded guardian consent. Account settings stay reachable so a student can change their password or delete their account.
 
 ### RBAC
 

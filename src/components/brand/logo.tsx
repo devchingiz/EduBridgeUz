@@ -50,13 +50,15 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({
   className,
   showWordmark = true,
+  href = "/#top",
 }: {
   className?: string;
   showWordmark?: boolean;
+  href?: string;
 }) {
   return (
     <SectionLink
-      href="/#top"
+      href={href}
       className={cn(
         "inline-flex items-center gap-2.5 rounded-md outline-none",
         className,

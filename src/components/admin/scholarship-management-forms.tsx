@@ -29,6 +29,8 @@ import { initialFormState, type FormState } from "@/lib/actions/state";
 import {
   ELIGIBILITY_LABELS,
   ELIGIBILITY_SCOPES,
+  FUNDING_COVERAGE,
+  FUNDING_COVERAGE_LABELS,
   FUNDING_LABELS,
   FUNDING_TYPES,
   VERIFICATION_LABELS,
@@ -45,6 +47,7 @@ export type ScholarshipEditorValues = {
   providerUrl: string;
   hostCountryCode: string;
   fundingType: string;
+  fundingCoverage: string[];
   degreeLevels: string[];
   nationalityScope: string;
   eligibleNationalities: string[];
@@ -69,6 +72,7 @@ export const blankScholarshipEditorValues: ScholarshipEditorValues = {
   providerUrl: "",
   hostCountryCode: "",
   fundingType: "FULLY_FUNDED",
+  fundingCoverage: [],
   degreeLevels: [],
   nationalityScope: "ALL",
   eligibleNationalities: [],
@@ -235,6 +239,19 @@ export function ScholarshipEditorForm({
       </div>
 
       <div className="border-border space-y-4 border-t pt-5">
+        <CheckboxGroup
+          legend="Confirmed funding coverage"
+          name="fundingCoverage"
+          options={FUNDING_COVERAGE.map((coverage) => ({
+            value: coverage,
+            label: FUNDING_COVERAGE_LABELS[coverage],
+          }))}
+          selected={values.fundingCoverage}
+        />
+        <p className="text-muted-foreground text-xs">
+          Select only benefits explicitly stated by the cited scholarship
+          source. A stipend alone does not mean fully funded.
+        </p>
         <CheckboxGroup
           legend="Eligible degree levels"
           name="degreeLevels"

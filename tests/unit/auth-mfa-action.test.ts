@@ -56,7 +56,6 @@ vi.mock("@/lib/security/password", () => ({
 }));
 vi.mock("@/lib/env", () => ({
   getAppUrl: () => "http://localhost:3000",
-  getVerificationEnforcementStart: () => new Date("2026-01-01T00:00:00.000Z"),
   getGoogleOAuthConfig: () => ({
     callbackUrl: "http://localhost:3000/api/auth/google/callback",
     clientId: "test-client-id",

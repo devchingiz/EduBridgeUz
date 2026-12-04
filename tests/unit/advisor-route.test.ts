@@ -101,7 +101,7 @@ describe("advisor chat route", () => {
     expect(mocks.handleAdvisorChat).not.toHaveBeenCalled();
   });
 
-  it("blocks an unverified new account before reading the body", async () => {
+  it("allows an unverified student to use the workspace advisor", async () => {
     mocks.getSession.mockResolvedValueOnce({
       user: {
         id: "user-1",
@@ -112,10 +112,12 @@ describe("advisor chat route", () => {
 
     const response = await POST(post({ message: "hello" }));
 
-    expect(response.status).toBe(403);
-    expect((await json(response)).error).toMatchObject({ code: "blocked" });
-    expect(mocks.getWorkspaceStatus).not.toHaveBeenCalled();
-    expect(mocks.handleAdvisorChat).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(mocks.getWorkspaceStatus).toHaveBeenCalled();
+    expect(mocks.handleAdvisorChat).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({ message: "hello" }),
+    );
   });
 
   it("rejects malformed and oversized bodies before calling the service", async () => {

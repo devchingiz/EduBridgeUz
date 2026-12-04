@@ -6,6 +6,7 @@ import { VerificationBadge } from "@/components/catalog/verification";
 import { Badge } from "@/components/ui/badge";
 import {
   ELIGIBILITY_LABELS,
+  FUNDING_COVERAGE_LABELS,
   FUNDING_LABELS,
   type EligibilityScopeValue,
   type FundingTypeValue,
@@ -42,6 +43,11 @@ export function DashboardScholarshipCard({
               ? countryName(scholarship.hostCountryCode)
               : "Multiple host countries"}
           </p>
+          {scholarship.universityNames.length ? (
+            <p className="text-muted-foreground mt-1 line-clamp-1 text-[11.5px]">
+              Hosted by {scholarship.universityNames.join(", ")}
+            </p>
+          ) : null}
         </div>
         <FavoriteButton
           entityType="SCHOLARSHIP"
@@ -68,22 +74,48 @@ export function DashboardScholarshipCard({
             {degreeLabel(degree)}
           </Badge>
         ))}
-        <Badge variant="outline">
+        {scholarship.fundingCoverage.map((coverage) => (
+          <Badge
+            key={coverage}
+            variant="outline"
+            title="Coverage explicitly recorded from the cited source"
+          >
+            {FUNDING_COVERAGE_LABELS[
+              coverage as keyof typeof FUNDING_COVERAGE_LABELS
+            ] ?? coverage}
+          </Badge>
+        ))}
+        <Badge
+          variant="outline"
+          title={
+            scholarship.nationalityScope === "UNKNOWN"
+              ? "Eligibility information is not documented"
+              : "See the official eligibility rules before applying"
+          }
+        >
           {
             ELIGIBILITY_LABELS[
               scholarship.nationalityScope as EligibilityScopeValue
             ]
           }
         </Badge>
+        {scholarship.nationalityScope === "LISTED" ? (
+          <span className="text-muted-foreground text-[11px]">
+            {scholarship.eligibleNationalities.map(countryName).join(", ") ||
+              "Eligible nationalities not documented"}
+          </span>
+        ) : null}
         <VerificationBadge status={scholarship.status} />
       </div>
 
       <div className="border-border mt-auto flex items-center justify-between gap-3 border-t pt-3">
         <p className="text-muted-foreground inline-flex items-center gap-1.5 text-[11.5px]">
           <CalendarClock aria-hidden="true" className="size-3.5" />
-          {scholarship.deadlineCount === 0
-            ? "No dated cycle recorded"
-            : `${scholarship.deadlineCount} deadline${scholarship.deadlineCount === 1 ? "" : "s"}`}
+          {scholarship.deadlineOn
+            ? `Deadline ${scholarship.deadlineOn}${scholarship.deadlineCycle ? ` · ${scholarship.deadlineCycle}` : ""}`
+            : scholarship.deadlineCount === 0
+              ? "No deadline record"
+              : "Deadline not confirmed"}
         </p>
         <Link
           href={href}
@@ -92,6 +124,22 @@ export function DashboardScholarshipCard({
           Open
           <ArrowUpRight aria-hidden="true" className="size-3.5" />
         </Link>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="text-muted-foreground text-[11px]"
+          title="Status is derived only from source-verified date information"
+        >
+          {scholarship.applicationStatus.replaceAll("_", " ")}
+        </span>
+        <a
+          href={scholarship.providerUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="text-primary text-[11px] underline underline-offset-2"
+        >
+          Official source
+        </a>
       </div>
     </article>
   );

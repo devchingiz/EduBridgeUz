@@ -1,13 +1,44 @@
-import { DEGREE_LEVELS, STUDY_FIELDS, isStudyField } from "@/lib/data/fields";
+import { z } from "zod";
+
 import {
   CONTINENTS,
+  FUNDING_COVERAGE,
   FUNDING_TYPES,
   INSTITUTION_TYPES,
+  type FundingCoverageValue,
   type FundingTypeValue,
 } from "@/lib/catalog/constants";
+import { COUNTRY_CODES } from "@/lib/data/countries";
+import {
+  DEGREE_LEVELS,
+  SCHOLARSHIP_FIELD_OPTIONS,
+  STUDY_FIELDS,
+} from "@/lib/data/fields";
 
 export const ALL_FILTER = "all";
 export const CATALOG_PAGE_SIZE = 12;
+export const SCHOLARSHIP_PAGE_SIZES = [12, 24, 48] as const;
+export const SCHOLARSHIP_SORTS = [
+  "relevant",
+  "recent",
+  "deadline_asc",
+  "deadline_desc",
+  "funded",
+  "name_asc",
+  "name_desc",
+] as const;
+export const SCHOLARSHIP_DEADLINE_FILTERS = [
+  "within_7",
+  "within_30",
+  "within_90",
+  "none",
+] as const;
+export const SCHOLARSHIP_APPLICATION_STATUSES = [
+  "open",
+  "upcoming",
+  "closed",
+  "unconfirmed",
+] as const;
 
 export type SearchParamsInput = Record<string, string | string[] | undefined>;
 
@@ -23,17 +54,26 @@ export type UniversityFilters = {
 
 export type ScholarshipFilters = {
   q: string;
-  hostCountry: string;
-  funding: string;
-  degree: string;
-  field: string;
-  nationality: string;
+  hostCountries: string[];
+  funding: FundingTypeValue[];
+  degrees: string[];
+  fields: string[];
+  nationalities: string[];
+  deadline: (typeof SCHOLARSHIP_DEADLINE_FILTERS)[number] | "";
+  applicationStatus: (typeof SCHOLARSHIP_APPLICATION_STATUSES)[number] | "";
+  coverage: FundingCoverageValue[];
+  verifiedOnly: boolean;
+  internationalOnly: boolean;
+  sort: (typeof SCHOLARSHIP_SORTS)[number];
+  pageSize: (typeof SCHOLARSHIP_PAGE_SIZES)[number];
   page: number;
 };
 
-function first(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? "";
-}
+const first = (value: string | string[] | undefined): string =>
+  Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+
+const all = (value: string | string[] | undefined): string[] =>
+  (Array.isArray(value) ? value : value ? [value] : []).filter(Boolean);
 
 function boundedQuery(value: string): string {
   return value.trim().slice(0, 80);
@@ -51,11 +91,13 @@ function degreeFilter(value: string): string {
 }
 
 function fieldFilter(value: string): string {
-  return isStudyField(value) ? value : ALL_FILTER;
+  return SCHOLARSHIP_FIELD_OPTIONS.includes(value) ? value : ALL_FILTER;
 }
 
 function countryFilter(value: string): string {
-  return /^[A-Z]{2}$/.test(value) ? value : ALL_FILTER;
+  return (COUNTRY_CODES as readonly string[]).includes(value)
+    ? value
+    : ALL_FILTER;
 }
 
 function oneOf(values: readonly string[], value: string): string {
@@ -79,19 +121,56 @@ export function parseUniversityFilters(
   };
 }
 
+const fundingFilterSchema = z.enum(FUNDING_TYPES);
+const coverageFilterSchema = z.enum(FUNDING_COVERAGE);
+
 export function parseScholarshipFilters(
   searchParams: SearchParamsInput,
 ): ScholarshipFilters {
-  const funding = first(searchParams.funding);
+  const pageSize = Number(first(searchParams.page_size));
+  const validPageSize = (SCHOLARSHIP_PAGE_SIZES as readonly number[]).includes(
+    pageSize,
+  )
+    ? (pageSize as ScholarshipFilters["pageSize"])
+    : CATALOG_PAGE_SIZE;
+
   return {
     q: boundedQuery(first(searchParams.q)),
-    hostCountry: countryFilter(first(searchParams.host_country)),
-    funding: (FUNDING_TYPES as readonly string[]).includes(funding)
-      ? funding
-      : ALL_FILTER,
-    degree: degreeFilter(first(searchParams.degree)),
-    field: fieldFilter(first(searchParams.field)),
-    nationality: countryFilter(first(searchParams.nationality)),
+    hostCountries: all(searchParams.host_country)
+      .map(countryFilter)
+      .filter((value) => value !== ALL_FILTER),
+    funding: all(searchParams.funding).filter(
+      (value): value is FundingTypeValue =>
+        fundingFilterSchema.safeParse(value).success,
+    ),
+    degrees: all(searchParams.degree)
+      .map(degreeFilter)
+      .filter((value) => value !== ALL_FILTER),
+    fields: all(searchParams.field)
+      .map(fieldFilter)
+      .filter((value) => value !== ALL_FILTER),
+    nationalities: all(searchParams.nationality)
+      .map(countryFilter)
+      .filter((value) => value !== ALL_FILTER),
+    deadline: oneOf(
+      SCHOLARSHIP_DEADLINE_FILTERS,
+      first(searchParams.deadline),
+    ).replace(ALL_FILTER, "") as ScholarshipFilters["deadline"],
+    applicationStatus: oneOf(
+      SCHOLARSHIP_APPLICATION_STATUSES,
+      first(searchParams.status),
+    ).replace(ALL_FILTER, "") as ScholarshipFilters["applicationStatus"],
+    coverage: all(searchParams.coverage).filter(
+      (value): value is FundingCoverageValue =>
+        coverageFilterSchema.safeParse(value).success,
+    ),
+    verifiedOnly: first(searchParams.verified) === "true",
+    internationalOnly: first(searchParams.international) === "true",
+    sort:
+      oneOf(SCHOLARSHIP_SORTS, first(searchParams.sort)) === ALL_FILTER
+        ? "relevant"
+        : (first(searchParams.sort) as ScholarshipFilters["sort"]),
+    pageSize: validPageSize,
     page: positivePage(first(searchParams.page)),
   };
 }
@@ -114,11 +193,16 @@ export function hasActiveScholarshipFilters(
 ): boolean {
   return (
     filters.q.length > 0 ||
-    filters.hostCountry !== ALL_FILTER ||
-    filters.funding !== ALL_FILTER ||
-    filters.degree !== ALL_FILTER ||
-    filters.field !== ALL_FILTER ||
-    filters.nationality !== ALL_FILTER
+    filters.hostCountries.length > 0 ||
+    filters.funding.length > 0 ||
+    filters.degrees.length > 0 ||
+    filters.fields.length > 0 ||
+    filters.nationalities.length > 0 ||
+    Boolean(filters.deadline) ||
+    Boolean(filters.applicationStatus) ||
+    filters.coverage.length > 0 ||
+    filters.verifiedOnly ||
+    filters.internationalOnly
   );
 }
 
@@ -153,15 +237,40 @@ export function scholarshipSearchHref(
   page = filters.page,
   basePath = "/scholarships",
 ): string {
-  return `${basePath}${buildQuery([
+  const params = new URLSearchParams();
+  const scalarEntries: [string, string | number | undefined][] = [
     ["q", filters.q],
-    ["host_country", filters.hostCountry],
-    ["funding", filters.funding],
-    ["degree", filters.degree],
-    ["field", filters.field],
-    ["nationality", filters.nationality],
+    ["deadline", filters.deadline],
+    ["status", filters.applicationStatus],
+    ["verified", filters.verifiedOnly ? "true" : ""],
+    ["international", filters.internationalOnly ? "true" : ""],
+    ["sort", filters.sort === "relevant" ? "" : filters.sort],
+    [
+      "page_size",
+      filters.pageSize === CATALOG_PAGE_SIZE ? "" : filters.pageSize,
+    ],
     ["page", page],
-  ])}`;
+  ];
+  for (const [key, value] of scalarEntries) {
+    if (
+      value === undefined ||
+      value === "" ||
+      (key === "page" && value === 1)
+    ) {
+      continue;
+    }
+    params.set(key, String(value));
+  }
+  for (const value of filters.hostCountries)
+    params.append("host_country", value);
+  for (const value of filters.funding) params.append("funding", value);
+  for (const value of filters.degrees) params.append("degree", value);
+  for (const value of filters.fields) params.append("field", value);
+  for (const value of filters.nationalities)
+    params.append("nationality", value);
+  for (const value of filters.coverage) params.append("coverage", value);
+  const query = params.toString();
+  return `${basePath}${query ? `?${query}` : ""}`;
 }
 
 export function dashboardScholarshipSearchHref(
@@ -171,8 +280,35 @@ export function dashboardScholarshipSearchHref(
   return scholarshipSearchHref(filters, page, "/dashboard/scholarships");
 }
 
+export function removeScholarshipFilterHref(
+  filters: ScholarshipFilters,
+  key: keyof ScholarshipFilters,
+  value?: string,
+  basePath = "/dashboard/scholarships",
+): string {
+  const next = { ...filters, page: 1 };
+  if (key === "q") next.q = "";
+  else if (key === "hostCountries") {
+    next.hostCountries = next.hostCountries.filter((item) => item !== value);
+  } else if (key === "funding") {
+    next.funding = next.funding.filter((item) => item !== value);
+  } else if (key === "degrees") {
+    next.degrees = next.degrees.filter((item) => item !== value);
+  } else if (key === "fields") {
+    next.fields = next.fields.filter((item) => item !== value);
+  } else if (key === "nationalities") {
+    next.nationalities = next.nationalities.filter((item) => item !== value);
+  } else if (key === "coverage") {
+    next.coverage = next.coverage.filter((item) => item !== value);
+  } else if (key === "deadline") next.deadline = "";
+  else if (key === "applicationStatus") next.applicationStatus = "";
+  else if (key === "verifiedOnly") next.verifiedOnly = false;
+  else if (key === "internationalOnly") next.internationalOnly = false;
+  return scholarshipSearchHref(next, 1, basePath);
+}
+
 export function isFundingType(value: string): value is FundingTypeValue {
   return (FUNDING_TYPES as readonly string[]).includes(value);
 }
 
-export { DEGREE_LEVELS, STUDY_FIELDS };
+export { DEGREE_LEVELS, SCHOLARSHIP_FIELD_OPTIONS, STUDY_FIELDS };

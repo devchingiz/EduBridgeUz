@@ -16,7 +16,7 @@ import {
 import { recordAuditEvent } from "@/lib/auth/audit";
 import { promoteBootstrapAdmin } from "@/lib/auth/bootstrap-admin";
 import { issueMfaChallenge } from "@/lib/auth/mfa";
-import { getAppUrl } from "@/lib/env";
+import { getAppUrl, getBootstrapAdminEmails } from "@/lib/env";
 import { EMAIL_SEND_MAX_ATTEMPTS, sendMail } from "@/lib/email/mailer";
 import { logError, logWarn } from "@/lib/observability/logger";
 import {
@@ -92,7 +92,7 @@ export type RegistrationOutcome =
       email: string;
       sessionToken: string;
       /** @internal returned for tests; never serialized to a client. */
-      verificationToken: string;
+      verificationToken: string | null;
       /** @internal returned for tests; never serialized to a client. */
       guardianToken: string | null;
       guardianEmail: string | null;
@@ -209,10 +209,15 @@ export async function registerAccount(
     return created;
   });
 
-  const verification = await issueToken({
-    userId: user.id,
-    purpose: "EMAIL_VERIFICATION",
-  });
+  const needsVerifiedEmailForAdmin = getBootstrapAdminEmails().includes(
+    user.email,
+  );
+  const verification = needsVerifiedEmailForAdmin
+    ? await issueToken({
+        userId: user.id,
+        purpose: "EMAIL_VERIFICATION",
+      })
+    : null;
 
   let guardianToken: string | null = null;
   if (minor && guardianEmail) {
@@ -229,17 +234,19 @@ export async function registerAccount(
 
   const session = await createSession(user.id, context);
 
-  const verificationTemplate = verificationEmail({
-    name: user.name,
-    url: appUrl(
-      `/verify-email?token=${encodeURIComponent(verification.token)}`,
-    ),
-  });
-  await sendSafely({
-    to: user.email,
-    tag: "verify-email",
-    ...verificationTemplate,
-  });
+  if (verification) {
+    const verificationTemplate = verificationEmail({
+      name: user.name,
+      url: appUrl(
+        `/verify-email?token=${encodeURIComponent(verification.token)}`,
+      ),
+    });
+    await sendSafely({
+      to: user.email,
+      tag: "verify-email",
+      ...verificationTemplate,
+    });
+  }
 
   if (guardianToken && guardianEmail && guardianName) {
     const guardianTemplate = guardianConsentEmail({
@@ -269,7 +276,7 @@ export async function registerAccount(
     name: user.name,
     email: user.email,
     sessionToken: session.token,
-    verificationToken: verification.token,
+    verificationToken: verification?.token ?? null,
     guardianToken,
     guardianEmail,
     minor,

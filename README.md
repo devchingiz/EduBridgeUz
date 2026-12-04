@@ -30,7 +30,7 @@ EduBridge is an international university discovery, scholarship search, and stud
 ### Milestone 2 — accounts and safety
 
 - **Database:** PostgreSQL schema and migrations for users, sessions, single-use auth tokens, consent records, student profiles, audit events, and rate-limit counters. Prisma 6.19 with a PostgreSQL target.
-- **Registration and sign-in:** email/password registration with Argon2id hashing, Google account sign-in, optional email verification, login, logout, and generic authentication errors.
+- **Registration and sign-in:** email/password registration with Argon2id hashing gives students immediate workspace access; email confirmation is only used for administrative access. Google account sign-in, login, logout, and generic authentication errors are supported.
 - **Password recovery:** single-use reset links that expire after 30 minutes, revoke other sessions, and send a notification email.
 - **Sessions:** opaque 32-byte tokens, SHA-256 hashed at rest, httpOnly `SameSite=Lax` cookie, 7-day idle expiry with sliding renewal, and a 30-day absolute cap. Sessions can be listed and revoked from account settings.
 - **Student profile:** name, nationality, country of residence, current and target degree, up to six fields of study, English test and score, and an optional annual budget with currency.

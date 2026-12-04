@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   KeyRound,
   MonitorSmartphone,
+  Settings,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/dashboard/page-header";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -37,17 +41,19 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-          Your account
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-          Account settings
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Manage your sign-in details, active sessions, and account status.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Account & preferences"
+        title="Account settings"
+        description="Manage your sign-in details, active sessions, two-factor authentication, and account status."
+        icon={Settings}
+        actions={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/dashboard/notifications">
+              Notification preferences
+            </Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>

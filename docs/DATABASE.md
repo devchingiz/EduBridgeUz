@@ -532,7 +532,8 @@ model Scholarship {
 
 - `nationalityScope` and `fieldScope` distinguish "open to everyone" (`ALL`) from "a list is published" (`LISTED`) from "not documented" (`UNKNOWN`). An empty array alone cannot tell those apart, and the UI must not imply eligibility it cannot prove.
 - `summary` paraphrases the provider's own description; amounts and eligibility rules stay in `DeadlineFact`/`Requirement` with their source.
-- The researched scholarship batch is imported with `npm run db:import:scholarships`. Its datasets in `data/scholarships-*.json` contain the official page URL, publisher, title, access date, and verification date for every row; `npm run db:verify:scholarships` checks the written rows and detects duplicate name/provider pairs. `--dry-run` validates without writing.
+- Scholarship datasets are imported with `npm run db:import:scholarships`. Verified rows require a source verification date; historical leads may use `verificationStatus: "NEEDS_REVIEW"` with no verification date and must clearly describe what is not currently confirmed. These leads remain visibly unverified and must not be presented as open or current awards. `npm run db:verify:scholarships` checks written rows and duplicate name/provider pairs. `--dry-run` validates without writing.
+- The 400 Japan university scholarship leads are derived from the official JASSO/Study in Japan spreadsheet, whose program-year entries are 2018–2019. They are marked `NEEDS_REVIEW`; availability, eligibility details, funding, and deadlines need current university confirmation.
 
 ### Facts
 

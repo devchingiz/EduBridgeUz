@@ -58,15 +58,15 @@ export function verificationEmail(input: {
 }): Template {
   const name = escapeHtml(input.name);
   return {
-    subject: "Verify your EduBridge email address",
-    text: `Hi ${input.name},\n\nConfirm your email address to finish creating your EduBridge account:\n${input.url}\n\nThis link expires in 24 hours. If you did not create an account, you can ignore this email.`,
+    subject: "Confirm your EduBridge email",
+    text: `Hi ${input.name},\n\nConfirm this email address to activate administrator access:\n${input.url}\n\nStudent workspaces do not require email verification. This link expires in 24 hours. If you did not create an account, you can ignore this email.`,
     html: layout({
       heading: `Welcome, ${name}`,
       body: [
-        "Confirm your email address to finish creating your EduBridge account.",
-        "This link expires in 24 hours and can be used once.",
+        "Confirm this email address to activate administrator access.",
+        "Student workspaces do not require email verification. This link expires in 24 hours and can be used once.",
       ],
-      actionLabel: "Verify email",
+      actionLabel: "Confirm email",
       actionUrl: input.url,
       footer:
         "If you did not create an EduBridge account, you can safely ignore this email.",

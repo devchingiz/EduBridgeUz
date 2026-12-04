@@ -67,6 +67,9 @@ describe("parseUniversityFilters", () => {
     expect(
       parseUniversityFilters({ field: "Underwater Basket Weaving" }).field,
     ).toBe(ALL_FILTER);
+    expect(parseScholarshipFilters({ field: "Cybersecurity" }).fields).toEqual([
+      "Cybersecurity",
+    ]);
   });
 
   it("clamps the page to a positive, bounded integer", () => {
@@ -86,27 +89,53 @@ describe("parseUniversityFilters", () => {
 
 describe("parseScholarshipFilters", () => {
   it("reads the snake_case host country parameter", () => {
-    expect(parseScholarshipFilters({ host_country: "SE" }).hostCountry).toBe(
-      "SE",
-    );
+    expect(
+      parseScholarshipFilters({ host_country: "SE" }).hostCountries,
+    ).toEqual(["SE"]);
   });
 
   it("keeps only known funding types", () => {
-    expect(parseScholarshipFilters({ funding: "FULLY_FUNDED" }).funding).toBe(
-      "FULLY_FUNDED",
-    );
-    expect(parseScholarshipFilters({ funding: "FREE_MONEY" }).funding).toBe(
-      ALL_FILTER,
-    );
+    expect(
+      parseScholarshipFilters({ funding: ["FULLY_FUNDED", "FREE_MONEY"] })
+        .funding,
+    ).toEqual(["FULLY_FUNDED"]);
   });
 
   it("validates the nationality filter as a country code", () => {
-    expect(parseScholarshipFilters({ nationality: "KE" }).nationality).toBe(
-      "KE",
-    );
-    expect(parseScholarshipFilters({ nationality: "Kenya" }).nationality).toBe(
-      ALL_FILTER,
-    );
+    expect(
+      parseScholarshipFilters({ nationality: "KE" }).nationalities,
+    ).toEqual(["KE"]);
+    expect(
+      parseScholarshipFilters({ nationality: "Kenya" }).nationalities,
+    ).toEqual([]);
+  });
+
+  it("supports multiple filter values, advanced filters, and page sizes", () => {
+    expect(
+      parseScholarshipFilters({
+        host_country: ["US", "DE"],
+        degree: ["BACHELOR", "MASTER"],
+        field: ["Computer Science", "Law"],
+        funding: ["FULLY_FUNDED", "STIPEND"],
+        coverage: ["TUITION", "MEALS"],
+        deadline: "within_30",
+        status: "open",
+        verified: "true",
+        international: "true",
+        page_size: "24",
+      }),
+    ).toMatchObject({
+      hostCountries: ["US", "DE"],
+      degrees: ["BACHELOR", "MASTER"],
+      fields: ["Computer Science", "Law"],
+      funding: ["FULLY_FUNDED", "STIPEND"],
+      coverage: ["TUITION", "MEALS"],
+      deadline: "within_30",
+      applicationStatus: "open",
+      verifiedOnly: true,
+      internationalOnly: true,
+      pageSize: 24,
+    });
   });
 });
 
@@ -151,11 +180,43 @@ describe("search hrefs", () => {
   });
 
   it("keeps dashboard scholarship filters inside the dashboard", () => {
-    const filters = parseScholarshipFilters({ funding: "FULLY_FUNDED" });
+    const filters = parseScholarshipFilters({
+      funding: ["FULLY_FUNDED"],
+      nationality: ["UZ"],
+      field: ["Computer Science", "Engineering"],
+      verified: "true",
+      page_size: "24",
+      sort: "deadline_asc",
+    });
     expect(dashboardScholarshipSearchHref(filters)).toBe(
-      "/dashboard/scholarships?funding=FULLY_FUNDED",
+      "/dashboard/scholarships?verified=true&sort=deadline_asc&page_size=24&funding=FULLY_FUNDED&field=Computer+Science&field=Engineering&nationality=UZ",
     );
     expect(dashboardScholarshipSearchHref(filters, 2)).toContain("page=2");
+  });
+
+  it("removes one active filter while preserving all others", () => {
+    const filters = parseScholarshipFilters({
+      q: "science",
+      host_country: ["US", "DE"],
+      field: ["Computer Science"],
+      nationality: ["UZ"],
+      page: "3",
+    });
+    const href = dashboardScholarshipSearchHref(
+      {
+        ...filters,
+        hostCountries: filters.hostCountries.filter(
+          (country) => country !== "US",
+        ),
+      },
+      1,
+    );
+    expect(href).toContain("q=science");
+    expect(href).toContain("host_country=DE");
+    expect(href).toContain("field=Computer+Science");
+    expect(href).toContain("nationality=UZ");
+    expect(href).not.toContain("host_country=US");
+    expect(href).not.toContain("page=3");
   });
 
   it("includes later pages", () => {

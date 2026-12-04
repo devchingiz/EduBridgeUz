@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Wallet } from "lucide-react";
+import { ArrowRight, Sparkles, Wallet, X } from "lucide-react";
 
 import { ScholarshipFiltersForm } from "@/components/catalog/filters";
 import { EmptyResults, Pagination } from "@/components/catalog/pagination";
 import { DashboardScholarshipCard } from "@/components/dashboard/dashboard-scholarship-card";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { Button } from "@/components/ui/button";
 import { requireWorkspace } from "@/lib/auth/dal";
 import {
-  ALL_FILTER,
   dashboardScholarshipSearchHref,
   hasActiveScholarshipFilters,
   parseScholarshipFilters,
+  removeScholarshipFilterHref,
 } from "@/lib/catalog/filters";
 import { getCatalogOptions, listScholarships } from "@/lib/catalog/queries";
-import { FUNDING_LABELS, type FundingTypeValue } from "@/lib/catalog/constants";
+import {
+  FUNDING_COVERAGE_LABELS,
+  FUNDING_LABELS,
+} from "@/lib/catalog/constants";
 import { countryName } from "@/lib/data/countries";
 import { degreeLabel } from "@/lib/data/fields";
 
@@ -45,51 +48,93 @@ export default async function DashboardScholarshipsPage({
 
   const profile = session.status.profile;
   const profileFilters = parseScholarshipFilters({});
-  if (profile?.nationality) profileFilters.nationality = profile.nationality;
-  if (profile?.targetDegree) profileFilters.degree = profile.targetDegree;
+  if (profile?.nationality)
+    profileFilters.nationalities = [profile.nationality];
+  if (profile?.targetDegree) profileFilters.degrees = [profile.targetDegree];
   if (profile?.fieldsOfStudy.length) {
-    profileFilters.field = profile.fieldsOfStudy[0];
+    profileFilters.fields = [profile.fieldsOfStudy[0]];
   }
   const profileReady = hasActiveScholarshipFilters(profileFilters);
 
-  const activeChips: string[] = [];
-  if (filters.q) activeChips.push(`“${filters.q}”`);
-  if (filters.hostCountry !== ALL_FILTER) {
-    activeChips.push(countryName(filters.hostCountry));
-  }
-  if (filters.funding !== ALL_FILTER) {
-    activeChips.push(
-      FUNDING_LABELS[filters.funding as FundingTypeValue] ?? filters.funding,
-    );
-  }
-  if (filters.degree !== ALL_FILTER) {
-    activeChips.push(degreeLabel(filters.degree));
-  }
-  if (filters.field !== ALL_FILTER) activeChips.push(filters.field);
-  if (filters.nationality !== ALL_FILTER) {
-    activeChips.push(`Nationality: ${countryName(filters.nationality)}`);
-  }
+  const activeChips: { label: string; href: string }[] = [];
+  if (filters.q)
+    activeChips.push({
+      label: `“${filters.q}”`,
+      href: removeScholarshipFilterHref(filters, "q"),
+    });
+  for (const country of filters.hostCountries)
+    activeChips.push({
+      label: countryName(country),
+      href: removeScholarshipFilterHref(filters, "hostCountries", country),
+    });
+  for (const funding of filters.funding)
+    activeChips.push({
+      label: FUNDING_LABELS[funding],
+      href: removeScholarshipFilterHref(filters, "funding", funding),
+    });
+  for (const degree of filters.degrees)
+    activeChips.push({
+      label: degreeLabel(degree),
+      href: removeScholarshipFilterHref(filters, "degrees", degree),
+    });
+  for (const field of filters.fields)
+    activeChips.push({
+      label: field,
+      href: removeScholarshipFilterHref(filters, "fields", field),
+    });
+  for (const nationality of filters.nationalities)
+    activeChips.push({
+      label: `Nationality: ${countryName(nationality)}`,
+      href: removeScholarshipFilterHref(filters, "nationalities", nationality),
+    });
+  for (const coverage of filters.coverage)
+    activeChips.push({
+      label: `Coverage: ${FUNDING_COVERAGE_LABELS[coverage]}`,
+      href: removeScholarshipFilterHref(filters, "coverage", coverage),
+    });
+  if (filters.deadline)
+    activeChips.push({
+      label: `Deadline: ${filters.deadline.replaceAll("_", " ")}`,
+      href: removeScholarshipFilterHref(filters, "deadline"),
+    });
+  if (filters.applicationStatus)
+    activeChips.push({
+      label: `Status: ${filters.applicationStatus}`,
+      href: removeScholarshipFilterHref(filters, "applicationStatus"),
+    });
+  if (filters.verifiedOnly)
+    activeChips.push({
+      label: "Verified only",
+      href: removeScholarshipFilterHref(filters, "verifiedOnly"),
+    });
+  if (filters.internationalOnly)
+    activeChips.push({
+      label: "International students",
+      href: removeScholarshipFilterHref(filters, "internationalOnly"),
+    });
+  const sortLabels: Record<string, string> = {
+    relevant: "Most relevant",
+    recent: "Recently added",
+    deadline_asc: "Nearest deadline",
+    deadline_desc: "Farthest deadline",
+    funded: "Fully funded first",
+    name_asc: "A–Z",
+    name_desc: "Z–A",
+  };
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-            Funding explorer
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">
-            Explore Scholarships
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-6">
-            Filter source-linked funding leads and keep the ones worth chasing.
-            Every record points to the provider&apos;s official rules; a match
-            is a lead, never a funding guarantee.
-          </p>
-        </div>
-        <Button asChild size="sm" variant="outline">
-          <Link href="/dashboard">Back to dashboard</Link>
-        </Button>
-      </header>
+      <PageHeader
+        eyebrow="Funding explorer"
+        title="Explore Scholarships"
+        description="Filter source-linked funding leads and keep the ones worth chasing. Every record points to the provider's official rules; a match is a lead, never a funding guarantee."
+        icon={Wallet}
+        actions={
+          <Button asChild size="sm" variant="outline">
+            <Link href="/dashboard">Back to dashboard</Link>
+          </Button>
+        }
+      />
 
       {profileReady ? (
         <div className="surface-card border-primary/20 bg-accent/40 flex flex-wrap items-center justify-between gap-4 p-4">
@@ -147,16 +192,21 @@ export default async function DashboardScholarshipsPage({
               {activeChips.length ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {activeChips.map((chip) => (
-                    <Badge key={chip} variant="muted">
-                      {chip}
-                    </Badge>
+                    <Link
+                      key={`${chip.label}-${chip.href}`}
+                      href={chip.href}
+                      className="bg-muted text-muted-foreground hover:bg-muted/70 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition-colors"
+                    >
+                      {chip.label}
+                      <X aria-hidden="true" className="size-3" />
+                    </Link>
                   ))}
                 </div>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
               <p className="text-muted-foreground hidden text-[11.5px] sm:block">
-                Ordered by name · No sponsored placements
+                {sortLabels[filters.sort]} · No sponsored placements
               </p>
               {active ? (
                 <Button asChild size="sm" variant="ghost">
@@ -195,7 +245,7 @@ export default async function DashboardScholarshipsPage({
             hrefForPage={(page) =>
               dashboardScholarshipSearchHref(filters, page)
             }
-            totalLabel={`${result.total} result${result.total === 1 ? "" : "s"}`}
+            totalLabel={`${result.total} result${result.total === 1 ? "" : "s"} · ${filters.pageSize} per page`}
           />
         </section>
       </div>

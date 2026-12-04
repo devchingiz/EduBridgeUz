@@ -121,7 +121,7 @@ describe("registration action", () => {
       }),
       expect.anything(),
     );
-    expect(mocks.redirect).toHaveBeenCalledWith("/verify-email");
+    expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
   it("rejects a non-matching password confirmation on the server", async () => {
@@ -188,7 +188,7 @@ describe("registration action", () => {
       expect.anything(),
     );
     expect(mocks.setSessionCookie).toHaveBeenCalledWith("session-token");
-    expect(mocks.redirect).toHaveBeenCalledWith("/verify-email");
+    expect(mocks.redirect).toHaveBeenCalledWith("/dashboard");
   });
 
   it("returns the same public redirect for an existing email", async () => {
@@ -200,7 +200,7 @@ describe("registration action", () => {
     const result = await registerAction(initialFormState, registrationForm());
 
     expect(result).toBeUndefined();
-    expect(mocks.redirect).toHaveBeenCalledWith("/verify-email");
+    expect(mocks.redirect).toHaveBeenCalledWith("/login?registered=1");
     expect(mocks.redirect).toHaveBeenCalledTimes(1);
     expect(mocks.setSessionCookie).not.toHaveBeenCalled();
     expect(mocks.enforceRateLimits).toHaveBeenCalledTimes(1);

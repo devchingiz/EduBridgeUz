@@ -90,8 +90,11 @@ const mismatches = report.records.flatMap((record) => {
   if (row.primarySource.url !== record.sourceUrl) {
     issues.push(`${record.slug}: sourceUrl`);
   }
-  if (!row.primarySource.verifiedAt) {
+  if (record.status === "VERIFIED" && !row.primarySource.verifiedAt) {
     issues.push(`${record.slug}: source verification date`);
+  }
+  if (record.status === "NEEDS_REVIEW" && row.primarySource.verifiedAt) {
+    issues.push(`${record.slug}: unexpected source verification date`);
   }
   return issues;
 });

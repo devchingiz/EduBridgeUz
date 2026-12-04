@@ -114,7 +114,7 @@ describe("verification action", () => {
       TOKEN,
       expect.objectContaining({ ip: "198.51.100.1" }),
     );
-    expect(mocks.redirect).toHaveBeenCalledWith("/login?verified=1");
+    expect(mocks.redirect).toHaveBeenCalledWith("/dashboard?verified=1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/dashboard", "layout");
     const output = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
     expect(output).not.toContain(TOKEN);

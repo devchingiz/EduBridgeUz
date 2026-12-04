@@ -25,22 +25,36 @@ export const STUDY_FIELDS = [
 
 export type StudyField = (typeof STUDY_FIELDS)[number];
 
+export const SCHOLARSHIP_FIELD_OPTIONS = [
+  ...new Set([
+    ...STUDY_FIELDS,
+    "Cybersecurity",
+    "Business",
+    "Economics",
+    "Medicine",
+    "Mathematics",
+  ]),
+].sort((a, b) => a.localeCompare(b));
+
 export function isStudyField(value: string): value is StudyField {
   return (STUDY_FIELDS as readonly string[]).includes(value);
 }
 
 export const DEGREE_LEVELS = [
   { value: "BACHELOR", label: "Bachelor's" },
+  { value: "ASSOCIATE", label: "Associate" },
   { value: "MASTER", label: "Master's" },
   { value: "PHD", label: "PhD" },
+  { value: "POSTDOCTORAL", label: "Postdoctoral" },
   { value: "DIPLOMA", label: "Diploma" },
   { value: "CERTIFICATE", label: "Certificate" },
+  { value: "OTHER", label: "Other" },
 ] as const;
 
 export type DegreeLevelValue = (typeof DEGREE_LEVELS)[number]["value"];
 
 export function degreeLabel(value: string | null | undefined): string {
-  return DEGREE_LEVELS.find((item) => item.value === value)?.label ?? "Not set";
+  return DEGREE_LEVELS.find((item) => item.value === value)?.label ?? "Other";
 }
 
 export const ENGLISH_TESTS = [

@@ -14,10 +14,6 @@ if (fs.existsSync(urlFile)) {
   process.env.DATABASE_URL = databaseUrl;
 }
 
-// Fixed rollout clock for grace-period assertions. Production uses the value
-// from deployment configuration; tests must never derive it from "now".
-process.env.EMAIL_VERIFICATION_ENFORCEMENT_START ??= "2026-01-01T00:00:00.000Z";
-
 // Dedicated, stable MFA seed key. Production readiness requires an explicit
 // value; tests use a fixed one so encrypted secrets remain decryptable.
 process.env.MFA_ENCRYPTION_KEY ??=

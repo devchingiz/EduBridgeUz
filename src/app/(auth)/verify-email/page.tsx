@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/dal";
 import { findToken } from "@/lib/auth/tokens";
+import { getBootstrapAdminEmails } from "@/lib/env";
+import { isAdminPanelRole } from "@/lib/auth/roles";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ResendVerificationForm } from "@/components/auth/resend-verification-form";
 import { Button } from "@/components/ui/button";
@@ -21,9 +23,14 @@ export default async function VerifyEmailPage({
 }) {
   const params = await searchParams;
   const user = await getCurrentUser();
+  const isAdminVerificationFlow = Boolean(
+    user &&
+    (isAdminPanelRole(user.role) ||
+      getBootstrapAdminEmails().includes(user.email)),
+  );
 
-  if (!params.token && user?.emailVerifiedAt) {
-    redirect("/dashboard");
+  if (!params.token && !isAdminVerificationFlow) {
+    redirect(user ? "/dashboard" : "/login");
   }
 
   const tokenRecord = params.token
@@ -31,6 +38,9 @@ export default async function VerifyEmailPage({
     : null;
 
   if (tokenRecord?.user.emailVerifiedAt) {
+    redirect("/dashboard");
+  }
+  if (params.token && !tokenRecord && user && !isAdminVerificationFlow) {
     redirect("/dashboard");
   }
 
@@ -66,24 +76,24 @@ export default async function VerifyEmailPage({
           </p>
         }
       >
-        {user ? <ResendVerificationForm /> : null}
+        {user && isAdminVerificationFlow ? <ResendVerificationForm /> : null}
       </AuthShell>
     );
   }
 
   return (
     <AuthShell
-      title="Check your inbox"
+      title="Confirm administrator email"
       description={
         user
-          ? `We sent a verification link to ${user.email}. Open it on this device, then press the button on the page.`
-          : "Open the verification link from your email on this device. If you are signed out, sign in first and we will take you back here."
+          ? `Administrator access requires confirming ${user.email}. Open the email link, then confirm it on this page.`
+          : "Open the administrator confirmation link from your email. After confirming, sign in to access administrator tools."
       }
       footer={
         <div className="text-muted-foreground space-y-3 text-[13px] leading-6">
           <p>
-            The link expires in 24 hours. Check your spam folder if it has not
-            arrived within a few minutes.
+            Student accounts do not need email confirmation. Administrator links
+            expire after 24 hours.
           </p>
           <p>
             Already verified?{" "}
