@@ -48,6 +48,15 @@ describe("production configuration and logging", () => {
     expect(productionConfigurationIssues()).toEqual([]);
   });
 
+  it("rejects the bootstrap-admin template placeholder at production readiness", () => {
+    vi.stubEnv(
+      "BOOTSTRAP_ADMIN_EMAILS",
+      "bootstrap-admin@example.invalid",
+    );
+
+    expect(productionReadinessIssues()).toContain("BOOTSTRAP_ADMIN_EMAILS");
+  });
+
   it("reports invalid setting names without exposing configured values", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
     vi.stubEnv("DATABASE_URL", "");

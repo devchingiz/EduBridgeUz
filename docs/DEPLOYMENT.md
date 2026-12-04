@@ -59,9 +59,10 @@ value). Apply it like every other migration before enabling the feature; it does
 not rewrite existing rows. `MFA_ENCRYPTION_KEY` must be present before any user
 enrolls. Back it up with the same controls as `AUTH_SECRET`: an operator who
 loses it cannot decrypt enrolled seeds and every affected account must
-re-enroll. MFA is not mandatory yet, and Google sign-in does not prompt for a
-second factor; keep those gaps in mind if the account recovery policy assumes
-MFA is universal.
+re-enroll. MFA is opt-in rather than mandatory for every account. Accounts that
+have enrolled must complete the MFA challenge after both password and Google
+sign-in; accounts that have not enrolled do not receive this second-factor
+challenge.
 
 ## Build and release
 

@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { logError } from "@/lib/observability/logger";
 import { completeGoogleSignIn } from "@/lib/auth/service";
 import { setSessionCookie } from "@/lib/auth/session";
+import { setMfaChallengeCookie } from "@/lib/auth/mfa-challenge-cookie";
 import { getRequestContext } from "@/lib/http/request";
 import { safeEqual } from "@/lib/security/crypto";
 
@@ -164,10 +165,15 @@ export async function GET(request: Request): Promise<Response> {
                 : "invalid-signup",
             );
           } else {
-            await setSessionCookie(result.sessionToken);
-            destination = result.created
-              ? new URL("/dashboard?registered=1", getAppUrl()).toString()
-              : new URL("/dashboard", getAppUrl()).toString();
+            if (result.mfaRequired) {
+              await setMfaChallengeCookie(result.mfaChallengeToken);
+              destination = new URL("/mfa", getAppUrl()).toString();
+            } else {
+              await setSessionCookie(result.sessionToken);
+              destination = result.created
+                ? new URL("/dashboard?registered=1", getAppUrl()).toString()
+                : new URL("/dashboard", getAppUrl()).toString();
+            }
           }
         }
       }

@@ -84,8 +84,9 @@
   "overrides": {
     "deepmerge-ts": "8.0.2",
     "effect": "3.22.1",
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1"
-    }
+    "eslint": {
+      "cross-spawn": "7.1.2"
+    },
+    "typescript-eslint": "8.74.0"
   }
 }

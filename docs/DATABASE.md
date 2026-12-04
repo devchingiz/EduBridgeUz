@@ -236,7 +236,7 @@ model RateLimitCounter {
 
 ## Migrations
 
-The 17 committed migrations are additive. There are no `DROP TABLE`, `TRUNCATE`, destructive `UPDATE`, or data-rewriting statements.
+The 18 committed migrations are additive. There are no `DROP TABLE`, `TRUNCATE`, destructive `UPDATE`, or data-rewriting statements.
 
 | Migration                                            | Purpose                                                                                       |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -257,8 +257,9 @@ The 17 committed migrations are additive. There are no `DROP TABLE`, `TRUNCATE`,
 | `20261121010000_catalog_featured`                    | Add administrator-managed featured flags and discovery indexes                                |
 | `20261123010000_homepage_content`                    | Add the revisioned homepage CMS document                                                      |
 | `20261124000000_mfa`                                 | Add opt-in MFA secrets, recovery codes, and `MFA_CHALLENGE` tokens                            |
+| `20261203000000_scholarship_discovery_search`        | Add scholarship search filters, funding coverage, degree levels, and eligibility indexes     |
 
-Enum additions use `ALTER TYPE ... ADD VALUE` (with `IF NOT EXISTS` on later additions). They are safe on PostgreSQL 16+ because no value added in a migration is used by DDL or data writes in that same migration. Replay all 17 migrations in order on a disposable database before upgrading a production instance that may have drifted.
+Enum additions use `ALTER TYPE ... ADD VALUE` (with `IF NOT EXISTS` on later additions). They are safe on PostgreSQL 16+ because no value added in a migration is used by DDL or data writes in that same migration. Replay all 18 migrations in order on a disposable database before upgrading a production instance that may have drifted.
 
 `UniversityFavorite` and `ScholarshipFavorite` each use a unique `(userId, entityId)` pair, with cascading foreign keys to both the student and catalog record. This enforces one favorite per user/record and removes favorites when either side is physically deleted. Catalog records are archived rather than hard-deleted so their sources and append-only review history remain available.
 

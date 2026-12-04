@@ -30,7 +30,7 @@ this exercise select **16, 17, or 18** on a new staging project. Do not use 19
 for sign-off while the application is pinned to Prisma 6, and do not assume the
 provider default is the intended target.
 
-The 17 committed migrations use enum types, PostgreSQL array columns,
+The 18 committed migrations use enum types, PostgreSQL array columns,
 `ALTER TYPE ... ADD VALUE`, indexes, foreign keys, and two SQL-only `CHECK`
 constraints. No extensions are required. Record the exact server version with
 the verification script's `SELECT version()` result; do not infer it from the
@@ -175,7 +175,7 @@ limits. Record the observed settings rather than assuming them.
    The expected result is `No difference detected.` A local PGlite replay is
    not a substitute for this provider-side check.
 
-5. Re-run `npm run staging:verify -- check` and record: all 17 migration names
+5. Re-run `npm run staging:verify -- check` and record: all 18 migration names
    finished and not rolled back, critical tables present, both SQL-only `CHECK`
    constraints present, and non-zero table/enum/index/foreign-key counts.
 

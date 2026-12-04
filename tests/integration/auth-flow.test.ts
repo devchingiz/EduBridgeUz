@@ -25,6 +25,12 @@ import {
 import { validateSessionToken } from "@/lib/auth/session";
 import { findToken, issueToken } from "@/lib/auth/tokens";
 import { getWorkspaceStatus } from "@/lib/auth/dal";
+import {
+  beginMfaEnrollment,
+  confirmMfaEnrollment,
+  verifyMfaChallenge,
+} from "@/lib/auth/mfa";
+import { generateTotpCode } from "@/lib/auth/totp";
 import { rateLimit, rateLimitKey } from "@/lib/security/rate-limit";
 import type { ProfileInput, RegisterInput } from "@/lib/validation/auth";
 
@@ -478,7 +484,7 @@ describe("Google sign-in", () => {
     });
 
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok || result.mfaRequired) return;
     expect(result.created).toBe(true);
     expect((await validateSessionToken(result.sessionToken))?.user.id).toBe(
       result.userId,
@@ -520,6 +526,55 @@ describe("Google sign-in", () => {
     expect(linked.userId).toBe(registered.userId);
   });
 
+  it("requires MFA before Google sign-in creates a session", async () => {
+    const registered = await registerAdult({ email: identity.email });
+    const enrollment = await beginMfaEnrollment(registered.userId);
+    expect(enrollment).not.toBeNull();
+    if (!enrollment) return;
+    expect(
+      await confirmMfaEnrollment(
+        registered.userId,
+        generateTotpCode(enrollment.secret),
+      ),
+    ).toBe(true);
+    const sessionsBeforeGoogleSignIn = await db.session.count({
+      where: { userId: registered.userId },
+    });
+
+    const linked = await completeGoogleSignIn(identity, "SIGN_IN", null);
+    expect(linked).toMatchObject({
+      ok: true,
+      userId: registered.userId,
+      mfaRequired: true,
+      created: false,
+    });
+    if (!linked.ok || !linked.mfaRequired) return;
+    expect(linked).not.toHaveProperty("sessionToken");
+    expect(
+      await db.session.count({ where: { userId: registered.userId } }),
+    ).toBe(sessionsBeforeGoogleSignIn);
+
+    const verification = await verifyMfaChallenge(
+      linked.mfaChallengeToken,
+      generateTotpCode(enrollment.secret),
+    );
+    expect(verification).toMatchObject({ ok: true, userId: registered.userId });
+
+    const connected = await completeGoogleSignIn(identity, "SIGN_IN", null);
+    expect(connected).toMatchObject({
+      ok: true,
+      userId: registered.userId,
+      mfaRequired: true,
+      created: false,
+    });
+    if (connected.ok && connected.mfaRequired) {
+      expect(connected).not.toHaveProperty("sessionToken");
+    }
+    expect(
+      await db.session.count({ where: { userId: registered.userId } }),
+    ).toBe(sessionsBeforeGoogleSignIn);
+  });
+
   it("does not create accounts from sign-in and keeps guardian consent for minors", async () => {
     const unknown = await completeGoogleSignIn(identity, "SIGN_IN", null);
     expect(unknown).toEqual({ ok: false, reason: "account_not_found" });
@@ -546,7 +601,7 @@ describe("Google sign-in", () => {
     });
 
     expect(minor.ok).toBe(true);
-    if (!minor.ok) return;
+    if (!minor.ok || minor.mfaRequired) return;
     expect(minor.guardianConsentRequired).toBe(true);
     const session = await validateSessionToken(minor.sessionToken);
     const status = await getWorkspaceStatus(session!.user);

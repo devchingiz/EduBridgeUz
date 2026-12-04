@@ -426,6 +426,15 @@ export type GoogleSignInOutcome =
       sessionToken: string;
       created: boolean;
       guardianConsentRequired: boolean;
+      mfaRequired?: false;
+    }
+  | {
+      ok: true;
+      userId: string;
+      mfaRequired: true;
+      mfaChallengeToken: string;
+      created: false;
+      guardianConsentRequired: boolean;
     }
   | { ok: false; reason: "account_not_found" | "invalid_signup" };
 
@@ -456,6 +465,8 @@ export async function completeGoogleSignIn(
           email: true,
           deletedAt: true,
           dateOfBirth: true,
+          mfaEnabledAt: true,
+          mfaSecret: true,
           profile: { select: { guardianConsentAt: true } },
         },
       },
@@ -471,6 +482,19 @@ export async function completeGoogleSignIn(
       connected.user.email,
       context,
     );
+    if (connected.user.mfaEnabledAt && connected.user.mfaSecret) {
+      return {
+        ok: true,
+        userId: connected.user.id,
+        mfaRequired: true,
+        mfaChallengeToken: await issueMfaChallenge(connected.user.id),
+        created: false,
+        guardianConsentRequired:
+          Boolean(
+            connected.user.dateOfBirth && !isAdult(connected.user.dateOfBirth),
+          ) && !connected.user.profile?.guardianConsentAt,
+      };
+    }
     const session = await createSession(connected.user.id, context);
     await recordAuditEvent({
       actorId: connected.user.id,
@@ -501,6 +525,8 @@ export async function completeGoogleSignIn(
       deletedAt: true,
       emailVerifiedAt: true,
       dateOfBirth: true,
+      mfaEnabledAt: true,
+      mfaSecret: true,
       profile: { select: { guardianConsentAt: true } },
       googleAccount: { select: { subject: true } },
     },
@@ -531,6 +557,19 @@ export async function completeGoogleSignIn(
       }
     });
     await promoteBootstrapAdmin(existing.id, identity.email, context);
+    if (existing.mfaEnabledAt && existing.mfaSecret) {
+      const minor = existing.dateOfBirth
+        ? !isAdult(existing.dateOfBirth)
+        : false;
+      return {
+        ok: true,
+        userId: existing.id,
+        mfaRequired: true,
+        mfaChallengeToken: await issueMfaChallenge(existing.id),
+        created: false,
+        guardianConsentRequired: minor && !existing.profile?.guardianConsentAt,
+      };
+    }
     const session = await createSession(existing.id, context);
     await recordAuditEvent({
       actorId: existing.id,

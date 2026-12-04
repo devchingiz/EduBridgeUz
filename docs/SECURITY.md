@@ -67,10 +67,10 @@ Auth, profile, and consent actions are rate-limited because they are reachable b
 
 - MFA is opt-in for every account in Account settings (`/dashboard/settings`). Enrollment generates a random 160-bit TOTP secret and eight recovery codes; the plaintext is returned once to the enrolling user and is never written to a URL, log, or the database. Only AES-256-GCM ciphertext of the secret and SHA-256 hashes of the recovery codes are persisted.
 - Enrollment is not active until a live six-digit code from the authenticator is confirmed. Re-enrollment is rejected while MFA is enabled, so a cross-site request cannot silently replace a second factor.
-- With MFA enabled, a correct password issues only a five-minute, single-use challenge stored as a SHA-256 hash in the existing `AuthToken` table. The raw challenge travels in an HttpOnly, `SameSite=Lax`, `Secure`-in-production cookie (`edubridge_mfa_challenge`) and never appears in a URL, referrer, or browser history. No session is created until `/mfa` verifies a TOTP or unused recovery code.
+- With MFA enabled, password and Google sign-in issue only a five-minute, single-use challenge stored as a SHA-256 hash in the existing `AuthToken` table. The raw challenge travels in an HttpOnly, `SameSite=Lax`, `Secure`-in-production cookie (`edubridge_mfa_challenge`) and never appears in a URL, referrer, or browser history. No session is created until `/mfa` verifies a TOTP or unused recovery code.
 - The challenge is consumed only after a valid factor; failed codes are audited and rate limited (IPv4/IPv6 address plus a hashed challenge identifier) but do not burn the challenge. Recovery codes are single-use and their use is audited. A recovery code may also disable MFA.
 - Disabling MFA requires a current TOTP or recovery code, then removes the secret and all recovery codes. Enrollment, confirmation, disablement, successful verification, failed verification, and recovery use all emit audit events.
-- `MFA_ENCRYPTION_KEY` (32+ characters) is required in production readiness. It is separate from `AUTH_SECRET` so rotating sessions does not invalidate enrolled secrets; losing or changing it without a migration plan locks enrolled accounts out. MFA mandatory enforcement is deliberately **not** enabled yet, and Google sign-in currently bypasses the password challenge — both must be resolved before MFA can be treated as a mandatory control.
+- `MFA_ENCRYPTION_KEY` (32+ characters) is required in production readiness. It encrypts enrolled TOTP seeds and does not require account enrollment. It is separate from `AUTH_SECRET` so rotating sessions does not invalidate enrolled secrets; losing or changing it without a migration plan locks enrolled accounts out. MFA is opt-in for users, including staff and administrators; no deployment setting currently makes enrollment mandatory for those roles.
 
 ### Password reset
 
@@ -203,7 +203,7 @@ IP-derived limits use only syntactically valid IPv4/IPv6 values. Missing, whites
 
 - An enforcing Content-Security-Policy is now sent on every response. It blocks plugins, base-tag hijacking, framing, and unexpected cross-origin connections, but `script-src`/`style-src` still include `'unsafe-inline'` because Next.js injects inline runtime code and the catalog pages embed inline JSON-LD data blocks. A strict nonce-based policy remains open: it would require forcing every page to dynamic rendering and threading a per-request nonce into those data blocks. No CSP report collector is configured, so no report-only rollout telemetry is available yet.
 - Breached-password checking requires outbound HTTPS access to `api.pwnedpasswords.com`; production blocks password changes if that egress is unavailable. Confirm the provider's acceptable-use terms and monitoring before launch.
-- MFA is opt-in and its challenge path is tested, but mandatory enforcement is not enabled and the Google sign-in path does not yet require a second factor. Administrators and reviewers should enroll first; mandatory enforcement and provider sign-in coverage remain deployment policy decisions. Passkeys are not implemented.
+- The MFA challenge path is tested for password and Google sign-in for accounts that have enrolled. MFA enrollment is opt-in; the application does not currently enforce it universally for staff or administrators, and configuring `MFA_ENCRYPTION_KEY` does not change that. Passkeys are not implemented.
 - Email address change is not implemented yet. When it is, it must require re-authentication and re-verification of both addresses.
 - CI now runs dependency, secret, SAST, and container scans, but branch protection, repository-host scanner settings, and a managed-provider restore drill remain external requirements (see `docs/DEPLOYMENT.md`).
 - Security and privacy contacts are published at `/security` from `SECURITY_CONTACT_EMAIL` and `PRIVACY_CONTACT_EMAIL`; the operator must verify the mailboxes are monitored and approve response targets and safe-harbour terms.
@@ -312,7 +312,7 @@ IP-derived limits use only syntactically valid IPv4/IPv6 values. Missing, whites
 - [x] Account deletion with PII scrubbing
 - [x] Breached-password check at registration, reset, and password change with bounded timeout/cache and fail-closed production behaviour
 - [x] Opt-in TOTP MFA with single-use recovery codes, encrypted secrets, hashed challenges, rate limits, and audit events
-- [ ] Mandatory MFA enforcement for staff and coverage on the Google sign-in path
+- [ ] Universal mandatory MFA enforcement for staff and administrators
 - [ ] Email change with dual verification
 - [x] Enforcing baseline Content-Security-Policy on every response
 - [ ] Strict nonce-based CSP with a report-only rollout and violation collector
